@@ -87,7 +87,7 @@ a{color:var(--pri)}
 
   <section id="t-stock">
     <div class="card"><input id="q" placeholder="제품명 검색">
-      <div class="chips" id="chips"><button data-k="pfa" class="on">PFA</button><button data-k="ep">EP</button><button data-k="ivl">IVL</button></div>
+      <div class="chips" id="chips"><button data-k="all" class="on">전체</button><button data-k="pfa">PFA</button><button data-k="ep">EP</button><button data-k="ivl">IVL</button></div>
       <select id="hsel" style="margin:0"></select></div>
     <div class="sub" style="margin:0 2px 10px">재고 숫자나 연필을 누르면 바로 고칠 수 있어요 · 고친 내용은 기록 탭 '수정'에 이름과 함께 남아요</div>
     <div id="stocklist"><p class="sub">불러오는 중…</p></div>
@@ -105,12 +105,10 @@ a{color:var(--pri)}
   </section>
 
   <section id="t-rec" class="hide"><div class="card"><h2>무엇을 기록하나요?</h2>
-    <div class="seg" id="r-kind"><button data-k="in" class="on">입고 (납품)</button><button data-k="us">사용</button><button data-k="set">시술 세트</button><button data-k="chk">재고 확인</button></div>
+    <div class="seg" id="r-kind"><button data-k="in" class="on">입고 (납품)</button><button data-k="us">사용</button><button data-k="chk">재고 확인</button></div>
     <div class="sub" style="margin-bottom:6px">분류</div>
     <div class="seg" id="r-cat"><button data-c="pfa" class="on">PFA</button><button data-c="ep">EP</button><button data-c="ivl">IVL</button></div>
     <div class="row"><select id="r-h"></select><input id="r-d" type="date"></div>
-    <div id="setbox" class="hide"><div class="sub" style="margin:6px 0">시술 1건에 같이 쓰는 제품을 체크하고, 그날 시술 건수를 넣으세요. 체크한 제품이 건수만큼 한 번에 빠져요.</div>
-      <div class="row"><span style="align-self:center">시술 건수</span><input id="set-n" type="number" inputmode="numeric" min="1" value="1"></div><div id="set-list"></div></div>
     <div id="rows"></div>
     <button class="ghost" id="r-more" style="width:100%;margin-bottom:8px">+ 품목 추가</button>
     <input id="r-m" placeholder="메모 (선택)">
@@ -173,7 +171,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>Number(n).toLocaleString('ko-KR')+'원';
 const today=()=>new Date().toISOString().slice(0,10), CUR=today().slice(0,7);
-let me=null,H=[],P=[],T=[],exps=[],kind='pfa',uk='pfa',hosp='',rk='in',rc='pfa',S=null,sEdit=null;
+let me=null,H=[],P=[],T=[],exps=[],kind='all',uk='pfa',hosp='',rk='in',rc='pfa',S=null,sEdit=null;
 const DAYS=['월','화','수','목','금','토'],SOPT=['','오전','오후','오전·오후','풀타임'];
 
 USERS.forEach((n,i)=>$('who').add(new Option(n,i)));
@@ -212,7 +210,7 @@ const pl=id=>{const q=P.find(x=>x.id===id);return q?q.name+(q.grp?' ('+q.grp+')'
 const sgn=x=>x.t==='us'?-x.q:x.q;
 const stock=(h,p)=>T.reduce((s,x)=>x.loc===h&&x.p===p?s+sgn(x):s,0);
 const lastDec=(h,p)=>{const x=T.find(x=>x.loc===h&&x.p===p&&(x.t==='us'||(x.t==='adj'&&x.q<0)));return x?(x.t==='us'?x.q:-x.q):0};
-const KC={pfa:'bs',ep:'jc',ivl:'iv'},inK=p=>!kind||p?.cat===KC[kind];
+const KC={pfa:'bs',ep:'jc',ivl:'iv'},inK=p=>kind==='all'?(p?.cat==='bs'||p?.cat==='jc'):(!kind||p?.cat===KC[kind]);
 const has=(h,p)=>(h.items||[]).includes(p.id)||T.some(x=>x.loc===h.id&&x.p===p.id); /* 취급 목록에 없어도 기록이 있으면 보여줘요 */
 const monthUse=h=>T.reduce((s,x)=>x.t==='us'&&x.loc===h&&x.at.startsWith(CUR)&&inK(P.find(y=>y.id===x.p))?s+x.q:s,0);
 const dstr=s=>new Date(s).toLocaleDateString('ko-KR');
@@ -226,7 +224,7 @@ async function loadInv(){
 }
 function renderAll(){renderStock();fillSel();renderUse();renderHis();renderSet()}
 function renderStock(){
-  const q=$('q').value.trim().toLowerCase(),hs=H.filter(h=>!kind||h[kind]);
+  const q=$('q').value.trim().toLowerCase(),hs=H.filter(h=>kind==='all'?(h.pfa||h.ep):(!kind||h[kind]));
   const v=hosp&&hs.some(h=>h.id===hosp)?hosp:'';hosp=v;
   $('hsel').innerHTML='<option value="">병원 전체 ('+hs.length+'곳)</option>'+hs.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');$('hsel').value=v;
   const html=hs.filter(h=>!v||h.id===v).map(h=>{
@@ -321,28 +319,13 @@ seg('chips',b=>{kind=b.dataset.k;hosp='';renderStock()});
 /* 입력 */
 function prodOpts(){const h=H.find(x=>x.id===$('r-h').value);return P.filter(p=>p.cat===KC[rc]&&h&&has(h,p)).map(p=>`<option value="${p.id}">${esc(pl(p.id))}</option>`).join('')}
 function addRow(){const d=document.createElement('div');d.className='row rr';d.innerHTML=`<select class="rp">${prodOpts()}</select><input class="rq" type="number" inputmode="numeric" placeholder="${rk==='chk'?'실제 수량':'수량'}">`;$('rows').appendChild(d)}
-const setKey=()=>'set_'+$('r-h').value+'_'+rc;
-function setList(){const h=H.find(x=>x.id===$('r-h').value);let sv=null;try{sv=JSON.parse(localStorage.getItem(setKey())||'null')}catch(e){}
-  $('set-list').innerHTML=P.filter(p=>p.cat===KC[rc]&&h&&has(h,p)).map(p=>`<label class="item" style="gap:8px"><input type="checkbox" class="sp" value="${p.id}" ${sv&&sv.includes(p.id)?'checked':''}><span class="name">${esc(pl(p.id))}<span class="sub"> · 현재 ${stock(h.id,p.id)}</span></span></label>`).join('')}
-function resetRows(){const st=rk==='set';$('setbox').classList.toggle('hide',!st);$('rows').classList.toggle('hide',st);$('r-more').classList.toggle('hide',st);
-  if(st){setList();return}
-  $('rows').innerHTML='';addRow()}
+function resetRows(){$('rows').innerHTML='';addRow()}
 function recHosp(){const v=$('r-h').value;$('r-h').innerHTML=H.filter(h=>h[rc]).map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');if(v)$('r-h').value=v;if(!$('rows').children.length)resetRows()}
 seg('r-kind',b=>{rk=b.dataset.k;resetRows()});
 seg('r-cat',b=>{rc=b.dataset.c;$('r-h').value='';recHosp();resetRows()});
 $('r-h').onchange=resetRows;$('r-more').onclick=addRow;
 $('r-save').onclick=async()=>{
   const h=$('r-h').value,date=$('r-d').value,memo=$('r-m').value.trim();
-  if(rk==='set'){
-    const n=Math.round(+$('set-n').value),ids=[...document.querySelectorAll('#set-list .sp:checked')].map(c=>c.value);
-    if(!h||!ids.length||!(n>0))return alert('병원, 제품, 시술 건수를 확인하세요.');
-    try{localStorage.setItem(setKey(),JSON.stringify(ids))}catch(e){}
-    const out=ids.map((p,i)=>mk(i,{t:'us',p,loc:h,q:n,m:'시술 '+n+'건'+(memo?' · '+memo:''),date}));
-    if(await addTxs(out)){$('r-m').value='';$('set-n').value=1;alert('시술 '+n+'건 · '+out.length+'개 제품을 사용으로 저장했어요.')}
-    return;
-  }
-  const rows=[...document.querySelectorAll('#rows .rr')].map(r=>({p:r.querySelector('.rp').value,q:r.querySelector('.rq').value})).filter(r=>r.p&&r.q!=='');
-  if(!h||!rows.length)return alert('병원과 품목·수량을 입력하세요.');
   const out=[];
   rows.forEach((r,i)=>{
     const q=Math.round(+r.q);if(isNaN(q)||q<0)return;
