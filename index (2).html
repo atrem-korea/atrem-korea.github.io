@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>아트렘 업무관리</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="아트렘">
+<meta name="theme-color" content="#14232b">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#eef2f3;--card:#fff;--ink:#14232b;--sub:#6b7c85;--line:#dbe3e6;--pri:#0e7c86;--priInk:#fff;--warn:#c2410c}
+@media(prefers-color-scheme:dark){:root{--bg:#0d171c;--card:#14232b;--ink:#e8eff1;--sub:#8fa3ad;--line:#243740;--pri:#38b2bd;--priInk:#06242a;--warn:#fb923c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,sans-serif;padding:env(safe-area-inset-top) 0 calc(64px + env(safe-area-inset-bottom))}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:8px}
+button{border:0;border-radius:8px;padding:10px 14px;background:var(--pri);color:var(--priInk);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--sub);border:1px solid var(--line)}
+button.sm{padding:4px 10px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.fit{flex:none}
+.item{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}.item .name{flex:1;min-width:0}
+.qty{min-width:36px;text-align:center;font-weight:700}.low{color:var(--warn)}
+.big{font-size:28px;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--sub);border-radius:0;padding:14px 0}
+nav button.on{color:var(--pri)}
+.hide{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+a{color:var(--pri)}
+#login{max-width:360px;margin:15vh auto;padding:16px}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>아트렘 업무관리</h1>
+  <p class="sub">이름을 고르고 비밀번호를 입력하세요.</p>
+  <select id="who"></select>
+  <input id="pw" type="text" placeholder="비밀번호" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security:disc">
+  <label class="sub" style="display:block;margin-bottom:10px"><input type="checkbox" id="showpw" style="width:auto;margin:0 6px 0 0">입력한 비밀번호 보기</label>
+  <button id="go" style="width:100%">로그인</button>
+  <p id="err" class="sub low"></p>
+</div>
+
+<div id="app" class="hide">
+ <div class="wrap">
+  <div class="top"><div><h1 id="hello"></h1><div class="sub">아트렘</div></div><button class="ghost sm" id="out">로그아웃</button></div>
+
+  <section id="p-home">
+    <div class="card"><div class="sub" id="mlabel"></div><div class="big" id="mtotal"></div><div class="sub">내 이번 달 지출</div></div>
+    <div class="card"><h2>최근 재고 기록</h2><div id="recent" class="sub">불러오는 중…</div></div>
+  </section>
+
+  <section id="p-inv" class="hide">
+    <div class="row" id="subnav" style="margin-bottom:10px"><button class="sm" data-s="stock">재고</button><button class="sm ghost" data-s="rec">기록 입력</button><button class="sm ghost" data-s="his">기록</button><button class="sm ghost" data-s="set">설정</button></div>
+    <div id="v-stock"><select id="f-kind"><option value="">전체 병원</option><option value="pfa">PFA 병원</option><option value="ep">EP 카테터 병원</option></select>
+      <div class="sub" style="margin-bottom:8px">재고 숫자를 누르면 바로 고칠 수 있어요. 고친 내용은 기록 탭에 이름과 함께 남아요.</div>
+      <div id="stocklist"><p class="sub">불러오는 중…</p></div>
+      <div class="card"><h2>제품별 전체 재고</h2><div id="tot"></div></div></div>
+    <div id="v-rec" class="hide"><div class="card"><h2>입고 · 사용 기록</h2>
+      <div class="row"><select id="r-t"><option value="in">입고 (납품)</option><option value="us">사용</option></select><input id="r-d" type="date"></div>
+      <select id="r-h"></select><select id="r-p"></select>
+      <input id="r-q" type="number" inputmode="numeric" placeholder="수량"><input id="r-m" placeholder="메모 (선택)">
+      <button id="r-add" style="width:100%">저장</button></div></div>
+    <div id="v-his" class="hide"><select id="h-f"><option value="">전체</option><option value="in">입고</option><option value="us">사용</option><option value="adj">수정</option></select><div id="hislist"></div></div>
+    <div id="v-set" class="hide">
+      <div class="card"><h2>병원 추가</h2><input id="s-hn" placeholder="병원명">
+        <div class="row"><label><input type="checkbox" id="s-pfa" style="width:auto"> PFA 병원</label><label><input type="checkbox" id="s-ep" style="width:auto"> EP 카테터 병원</label></div>
+        <button id="s-hadd" style="width:100%;margin-top:8px">병원 추가</button></div>
+      <div class="card"><h2>제품 추가</h2><select id="s-pc"><option value="bs">보스턴 (PFA)</option><option value="jc">J cath (EP 카테터)</option></select>
+        <input id="s-pn" placeholder="품명"><input id="s-pg" placeholder="규격 / 종류 (선택)"><button id="s-padd" style="width:100%">제품 추가</button></div>
+      <div class="card"><h2>병원별 취급 제품</h2><select id="s-h"></select><select id="s-p"></select>
+        <div class="row"><button id="s-ia">추가</button><button class="ghost" id="s-ir">제거</button></div></div>
+      <div class="card"><h2>백업 / 가져오기</h2><div class="sub" style="margin-bottom:8px">기존 앱의 백업 내용을 붙여넣고 가져오기를 누르면 현재 재고 데이터가 그 내용으로 바뀌어요.</div>
+        <textarea id="bk" rows="5" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;margin-bottom:8px"></textarea>
+        <div class="row"><button class="ghost" id="bk-mk">백업 내용 만들기</button><button id="bk-im">가져오기</button></div></div>
+    </div>
+  </section>
+  <section id="p-exp" class="hide">
+    <div class="card"><h2>지출 입력</h2>
+      <div class="row"><input id="e-d" type="date"><select id="e-s"></select></div>
+      <input id="e-a" type="number" inputmode="numeric" placeholder="금액(원)">
+      <input id="e-m" placeholder="메모 (예: 대전 출장 점심)">
+      <input id="e-f" type="file" accept="image/*">
+      <button id="e-add" style="width:100%">저장</button></div>
+    <div class="card"><div class="row"><input id="e-mon" type="month"><button class="fit ghost" id="e-csv">엑셀로 내보내기</button></div>
+      <div id="sumcat" class="sub"></div></div>
+    <div id="explist"></div>
+  </section>
+ </div>
+ <nav><button data-t="home" class="on">홈</button><button data-t="inv">재고</button><button data-t="exp">지출내역서</button></nav>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// ▼ Supabase 프로젝트 설정 > API 에서 복사해 붙여넣기
+const SB_URL='https://rvopcwpzoezvjsxelzit.supabase.co', SB_KEY='sb_publishable_JIFRx0sy9w9-_FcJvj7D2Q_83ZOcKwY';
+const USERS=['문철민','이서경','신대경','복진솔','박소윤']; // 로그인 이메일: u1~u5@atrem.app
+const SUBS={식대:'복리후생비',접대비:'기업업무추진비',교통비:'여비교통비',주유:'여비교통비',통행료:'여비교통비',숙박비:'여비교통비',소모품:'기타',통신비:'기타',기타:'기타'};
+
+let sb=null;try{sb=supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Number(n).toLocaleString('ko-KR')+'원';
+let me=null, inv=[], exps=[];
+
+USERS.forEach((n,i)=>$('who').add(new Option(n,i)));
+Object.keys(SUBS).forEach(s=>$('e-s').add(new Option(s+' ('+SUBS[s]+')',s)));
+$('e-d').value=new Date().toISOString().slice(0,10);
+$('e-mon').value=new Date().toISOString().slice(0,7);
+
+async function login(){
+  $('err').textContent='';
+  if(!sb){$('err').textContent='아직 Supabase 연결 설정이 안 됐어요. SB_URL과 SB_KEY를 채워주세요.';return}
+  const i=+$('who').value;
+  const {error}=await sb.auth.signInWithPassword({email:'u'+(i+1)+'@atrem.app',password:$('pw').value});
+  if(error){$('err').textContent='로그인에 실패했어요. 비밀번호를 확인하세요.';return}
+  start(i);
+}
+async function start(i){
+  me={i,name:USERS[i]};
+  $('login').classList.add('hide');$('app').classList.remove('hide');
+  $('hello').textContent=me.name+'님';
+  await Promise.all([loadInv(),loadExp()]);
+}
+$('showpw').onchange=e=>{$('pw').style.webkitTextSecurity=e.target.checked?'none':'disc'};
+$('go').onclick=login;$('pw').onkeydown=e=>{if(e.key==='Enter')login()};
+$('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+if(sb)sb.auth.getSession().then(({data})=>{
+  const u=data.session?.user?.email?.match(/^u(\d)@/);
+  if(u)start(+u[1]-1);
+});
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  ['home','inv','exp'].forEach(t=>$('p-'+t).classList.toggle('hide',t!==b.dataset.t));
+});
+
+/* 재고 */
+let H=[],P=[],T=[];
+const nm=(a,id)=>a.find(x=>x.id===id)?.name||id;
+const pl=id=>{const q=P.find(x=>x.id===id);return q?q.name+(q.grp?' ('+q.grp+')':''):id};
+const sgn=x=>x.t==='us'?-x.q:x.q;
+const stock=(h,p)=>T.reduce((s,x)=>x.loc===h&&x.p===p?s+sgn(x):s,0);
+const dstr=s=>new Date(s).toLocaleDateString('ko-KR');
+async function loadInv(){
+  const r=await Promise.all([sb.from('hospitals').select('*').order('sort'),sb.from('products').select('*').order('sort'),sb.from('tx').select('*').order('at',{ascending:false}).range(0,4999)]);
+  const e=r.find(x=>x.error)?.error;
+  if(e){$('stocklist').innerHTML='<p class="low">재고를 불러오지 못했어요: '+esc(e.message)+'</p>';$('recent').textContent='불러오기 실패';return}
+  H=r[0].data;P=r[1].data;T=r[2].data;renderInv();
+}
+function renderInv(){
+  const k=$('f-kind').value;
+  $('stocklist').innerHTML=H.filter(h=>!k||h[k]).map(h=>{
+    const rows=P.filter(p=>(h.items||[]).includes(p.id)).map(p=>{const n=stock(h.id,p.id);return `<div class="item"><div class="name">${esc(pl(p.id))}</div><button class="ghost sm qty ${n<=0?'low':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button></div>`}).join('');
+    return `<div class="card"><h2>${esc(h.name)} <span class="sub">${h.pfa?'PFA ':''}${h.ep?'EP':''}</span></h2>${rows||'<div class="sub">취급 제품이 없어요. 설정에서 추가하세요.</div>'}</div>`}).join('')||'<p class="sub">병원이 없어요. 설정에서 백업을 가져오거나 병원을 추가하세요.</p>';
+  $('tot').innerHTML=P.map(p=>({p,n:T.reduce((s,x)=>x.p===p.id?s+sgn(x):s,0)})).filter(o=>o.n).map(o=>`<div class="item"><div class="name">${esc(pl(o.p.id))}</div><span class="qty">${o.n}</span></div>`).join('')||'<div class="sub">재고가 없어요.</div>';
+  const ho=H.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');
+  ['r-h','s-h'].forEach(id=>{const v=$(id).value;$(id).innerHTML=ho;if(v)$(id).value=v});
+  $('s-p').innerHTML=P.map(p=>`<option value="${p.id}">${esc((p.cat==='bs'?'[PFA] ':'[EP] ')+pl(p.id))}</option>`).join('');
+  fillRecP();renderHis();
+  $('recent').innerHTML=T.slice(0,5).map(x=>`<div class="item"><div class="name">${esc(nm(H,x.loc))} · ${esc(pl(x.p))}<div class="sub">${dstr(x.at)} · ${esc(x.by_name||'')}</div></div><span class="qty">${lab(x)}</span></div>`).join('')||'기록이 없어요.';
+}
+const lab=x=>({in:'입고 +',us:'사용 −',adj:'수정 '+(x.q>0?'+':'')}[x.t])+x.q;
+function fillRecP(){const h=H.find(x=>x.id===$('r-h').value);$('r-p').innerHTML=P.filter(p=>(h?.items||[]).includes(p.id)).map(p=>`<option value="${p.id}">${esc(pl(p.id))}</option>`).join('')}
+function renderHis(){
+  const f=$('h-f').value;
+  $('hislist').innerHTML=T.filter(x=>!f||x.t===f).slice(0,80).map(x=>`<div class="card"><div class="item" style="border:0;padding:0"><div class="name">${esc(nm(H,x.loc))} · ${esc(pl(x.p))}<div class="sub">${dstr(x.at)} · ${esc(x.by_name||'')}${x.m?' · '+esc(x.m):''}</div></div><span class="qty">${lab(x)}</span></div></div>`).join('')||'<p class="sub">기록이 없어요.</p>';
+}
+async function addTx(t,p,loc,q,m,date){
+  const {error}=await sb.from('tx').insert({id:Date.now()*1000+Math.floor(Math.random()*1000),t,p,loc,q,m:m||'',by_name:me.name,at:(date||new Date().toISOString().slice(0,10))+'T03:00:00Z'});
+  if(error)return alert(error.message);loadInv();
+}
+async function editQty(h,p){
+  const cur=stock(h,p),v=prompt(nm(H,h)+' · '+pl(p)+'\n현재 재고 '+cur+'개예요. 실제 수량을 입력하세요.',cur);
+  if(v===null||v.trim()===''||isNaN(v))return;
+  const n=Math.round(+v);if(n<0||n===cur)return;
+  addTx('adj',p,h,n-cur,'재고 수정 '+cur+'→'+n);
+}
+$('r-d').value=new Date().toISOString().slice(0,10);
+$('f-kind').onchange=renderInv;$('h-f').onchange=renderHis;$('r-h').onchange=fillRecP;
+document.querySelectorAll('#subnav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#subnav button').forEach(x=>x.classList.toggle('ghost',x!==b));
+  ['stock','rec','his','set'].forEach(s=>$('v-'+s).classList.toggle('hide',s!==b.dataset.s));
+});
+$('r-add').onclick=()=>{
+  const q=Math.round(+$('r-q').value);
+  if(!q||q<=0||!$('r-p').value)return alert('제품과 수량을 확인하세요.');
+  addTx($('r-t').value,$('r-p').value,$('r-h').value,q,$('r-m').value.trim(),$('r-d').value);
+  $('r-q').value='';$('r-m').value='';
+};
+$('s-hadd').onclick=async()=>{
+  const name=$('s-hn').value.trim();if(!name)return;
+  const {error}=await sb.from('hospitals').insert({id:'h'+Date.now(),name,pfa:$('s-pfa').checked?1:0,ep:$('s-ep').checked?1:0,items:[],sort:H.length});
+  if(error)return alert(error.message);$('s-hn').value='';loadInv();
+};
+$('s-padd').onclick=async()=>{
+  const name=$('s-pn').value.trim();if(!name)return;
+  const {error}=await sb.from('products').insert({id:'p'+Date.now(),name,cat:$('s-pc').value,grp:$('s-pg').value.trim(),sort:P.length});
+  if(error)return alert(error.message);$('s-pn').value='';$('s-pg').value='';loadInv();
+};
+async function setItem(add){
+  const h=H.find(x=>x.id===$('s-h').value),p=$('s-p').value;if(!h||!p)return;
+  const s=new Set(h.items||[]);add?s.add(p):s.delete(p);
+  const {error}=await sb.from('hospitals').update({items:[...s]}).eq('id',h.id);
+  if(error)return alert(error.message);loadInv();
+}
+$('s-ia').onclick=()=>setItem(true);$('s-ir').onclick=()=>setItem(false);
+$('bk-mk').onclick=()=>{
+  $('bk').value=JSON.stringify({locs:H.map(h=>({id:h.id,name:h.name,kind:'hp',pfa:h.pfa,ep:h.ep,items:h.items||[]})),prods:P.map(p=>({id:p.id,name:p.name,cat:p.cat,grp:p.grp})),
+    tx:T.map(x=>({id:x.id,t:x.t,p:x.p,lot:'',q:x.q,at:x.at,m:x.m||'',byName:x.by_name,[x.t==='us'?'from':'to']:x.loc}))});
+  $('bk').select();
+};
+$('bk-im').onclick=async()=>{
+  let d;try{d=JSON.parse($('bk').value)}catch(e){return alert('백업 내용이 올바르지 않아요. 전체를 복사했는지 확인하세요.')}
+  if(!d.locs||!d.prods||!d.tx)return alert('병원·제품·기록이 들어 있는 백업이 아니에요.');
+  if(!confirm('현재 재고 데이터가 이 백업 내용으로 바뀌어요. 계속할까요?'))return;
+  const del=await Promise.all([sb.from('tx').delete().neq('id',-1),sb.from('hospitals').delete().neq('id',''),sb.from('products').delete().neq('id','')]);
+  if(del.find(x=>x.error))return alert('기존 데이터 정리 실패: '+del.find(x=>x.error).error.message);
+  const jobs=[sb.from('hospitals').insert(d.locs.map((l,i)=>({id:l.id,name:l.name,pfa:l.pfa?1:0,ep:l.ep?1:0,items:l.items||[],sort:i}))),
+    sb.from('products').insert(d.prods.map((p,i)=>({id:p.id,name:p.name,cat:p.cat,grp:p.grp||'',sort:i})))];
+  const rows=d.tx.map(x=>({id:x.id,t:x.t,p:x.p,loc:x.to||x.from,q:x.q,at:x.at,m:x.m||'',by_name:x.byName||'',auto:x.auto?1:0}));
+  for(let i=0;i<rows.length;i+=200)jobs.push(sb.from('tx').insert(rows.slice(i,i+200)));
+  const res=await Promise.all(jobs),bad=res.find(x=>x.error);
+  if(bad)return alert('가져오기 실패: '+bad.error.message);
+  alert('가져왔어요. 병원 '+d.locs.length+'곳, 제품 '+d.prods.length+'종, 기록 '+rows.length+'건');
+  $('bk').value='';loadInv();
+};
+
+/* 지출 */
+async function loadExp(){
+  const {data,error}=await sb.from('expenses').select('*').order('spent_on',{ascending:false});
+  if(error){$('mtotal').textContent='불러오기 실패: '+error.message;return}
+  exps=data;renderExp();
+}
+const inMonth=()=>exps.filter(e=>e.spent_on.startsWith($('e-mon').value));
+function renderExp(){
+  const list=inMonth(),cat={};
+  list.forEach(e=>cat[e.category]=(cat[e.category]||0)+e.amount);
+  const total=list.reduce((s,e)=>s+e.amount,0);
+  $('sumcat').innerHTML='합계 <b>'+won(total)+'</b><br>'+(Object.entries(cat).map(([k,v])=>k+' '+won(v)).join(' / ')||'이 달 내역이 없어요.');
+  $('explist').innerHTML=list.map(e=>`<div class="card"><div class="item" style="border:0;padding:0"><div class="name">${esc(e.subcategory)} · ${won(e.amount)}<div class="sub">${e.spent_on} · ${esc(e.category)}${e.memo?' · '+esc(e.memo):''}</div></div>
+    ${e.receipt_path?`<button class="ghost sm" onclick="showRc('${esc(e.receipt_path)}')">영수증</button>`:''}
+    <button class="ghost sm" onclick="delExp('${e.id}')">삭제</button></div></div>`).join('');
+  const cur=new Date().toISOString().slice(0,7);
+  $('mlabel').textContent=cur.replace('-','년 ')+'월';
+  $('mtotal').textContent=won(exps.filter(e=>e.spent_on.startsWith(cur)).reduce((s,e)=>s+e.amount,0));
+}
+$('e-mon').onchange=renderExp;
+$('e-add').onclick=async()=>{
+  const amount=+$('e-a').value;
+  if(!amount||!$('e-d').value)return alert('날짜와 금액을 입력하세요.');
+  const {data:{user}}=await sb.auth.getUser();
+  let receipt_path=null;const f=$('e-f').files[0];
+  if(f){
+    receipt_path=user.id+'/'+Date.now()+'_'+f.name.replace(/[^\w.]/g,'_');
+    const {error}=await sb.storage.from('receipts').upload(receipt_path,f);
+    if(error)return alert('사진 업로드 실패: '+error.message);
+  }
+  const sub=$('e-s').value;
+  const {error}=await sb.from('expenses').insert({user_name:me.name,spent_on:$('e-d').value,category:SUBS[sub],subcategory:sub,amount,memo:$('e-m').value.trim()||null,receipt_path});
+  if(error)return alert(error.message);
+  ['e-a','e-m','e-f'].forEach(k=>$(k).value='');loadExp();
+};
+async function showRc(p){
+  const {data}=await sb.storage.from('receipts').createSignedUrl(p,300);
+  if(data)window.open(data.signedUrl,'_blank');
+}
+async function delExp(id){
+  if(!confirm('이 지출을 삭제할까요?'))return;
+  const e=exps.find(x=>x.id===id);
+  if(e.receipt_path)await sb.storage.from('receipts').remove([e.receipt_path]);
+  await sb.from('expenses').delete().eq('id',id);loadExp();
+}
+$('e-csv').onclick=()=>{
+  const list=inMonth().slice().reverse();
+  if(!list.length)return alert('내보낼 내역이 없어요.');
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['날짜','작성자','대분류','소분류','금액','메모'],...list.map(e=>[e.spent_on,e.user_name,e.category,e.subcategory,e.amount,e.memo])];
+  const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='아트렘_지출내역서_'+$('e-mon').value+'.csv';a.click();
+};
+</script>
+</body>
+</html>
