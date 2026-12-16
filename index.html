@@ -211,6 +211,7 @@ const sgn=x=>x.t==='us'?-x.q:x.q;
 const stock=(h,p)=>T.reduce((s,x)=>x.loc===h&&x.p===p?s+sgn(x):s,0);
 const lastDec=(h,p)=>{const x=T.find(x=>x.loc===h&&x.p===p&&(x.t==='us'||(x.t==='adj'&&x.q<0)));return x?(x.t==='us'?x.q:-x.q):0};
 const KC={pfa:'bs',ep:'jc',ivl:'iv'},inK=p=>!kind||p?.cat===KC[kind];
+const has=(h,p)=>(h.items||[]).includes(p.id)||T.some(x=>x.loc===h.id&&x.p===p.id); /* 취급 목록에 없어도 기록이 있으면 보여줘요 */
 const monthUse=h=>T.reduce((s,x)=>x.t==='us'&&x.loc===h&&x.at.startsWith(CUR)&&inK(P.find(y=>y.id===x.p))?s+x.q:s,0);
 const dstr=s=>new Date(s).toLocaleDateString('ko-KR');
 const lab=x=>({in:'입고 +',us:'사용 −',adj:'수정 '+(x.q>0?'+':''),fix:'정정 '+(x.q>0?'+':'')}[x.t])+x.q;
@@ -227,9 +228,9 @@ function renderStock(){
   const v=hosp&&hs.some(h=>h.id===hosp)?hosp:'';hosp=v;
   $('hsel').innerHTML='<option value="">병원 전체 ('+hs.length+'곳)</option>'+hs.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');$('hsel').value=v;
   const html=hs.filter(h=>!v||h.id===v).map(h=>{
-    const ps=P.filter(p=>inK(p)&&(h.items||[]).includes(p.id)&&(!q||pl(p.id).toLowerCase().includes(q)));
+    const ps=P.filter(p=>inK(p)&&has(h,p)&&(!q||pl(p.id).toLowerCase().includes(q)));
     if(q&&!ps.length)return '';
-    const tot=P.filter(p=>inK(p)&&(h.items||[]).includes(p.id)).reduce((s,p)=>s+stock(h.id,p.id),0);
+    const tot=P.filter(p=>inK(p)&&has(h,p)).reduce((s,p)=>s+stock(h.id,p.id),0);
     const rows=ps.map(p=>{const n=stock(h.id,p.id),d=lastDec(h.id,p.id);
       return `<div class="trow"><span>${esc(pl(p.id))}</span><button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button><span class="us">${d?'−'+d:''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`}).join('');
     return `<div class="card"><div class="hh"><h2>${esc(h.name)} ${h.pfa?'<span class="bd pfa">PFA</span>':''}${h.ep?'<span class="bd ep">EP</span>':''}${h.ivl?'<span class="bd ivl">IVL</span>':''}</h2><span class="pill">재고 ${tot} · 이번 달 사용 ${monthUse(h.id)}</span></div>
@@ -316,7 +317,7 @@ $('q').oninput=renderStock;$('hsel').onchange=()=>{hosp=$('hsel').value;renderSt
 seg('chips',b=>{kind=b.dataset.k;hosp='';renderStock()});
 
 /* 입력 */
-function prodOpts(){const h=H.find(x=>x.id===$('r-h').value);return P.filter(p=>p.cat===KC[rc]&&(h?.items||[]).includes(p.id)).map(p=>`<option value="${p.id}">${esc(pl(p.id))}</option>`).join('')}
+function prodOpts(){const h=H.find(x=>x.id===$('r-h').value);return P.filter(p=>p.cat===KC[rc]&&h&&has(h,p)).map(p=>`<option value="${p.id}">${esc(pl(p.id))}</option>`).join('')}
 function addRow(){const d=document.createElement('div');d.className='row rr';d.innerHTML=`<select class="rp">${prodOpts()}</select><input class="rq" type="number" inputmode="numeric" placeholder="${rk==='chk'?'실제 수량':'수량'}">`;$('rows').appendChild(d)}
 function resetRows(){$('rows').innerHTML='';addRow()}
 function recHosp(){const v=$('r-h').value;$('r-h').innerHTML=H.filter(h=>h[rc]).map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');if(v)$('r-h').value=v;if(!$('rows').children.length)resetRows()}
