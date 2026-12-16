@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>아트렘 재고관리</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="아트렘 재고">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1b2430;--sub:#6b7683;--line:#e6eaee;--pri:#1d6fe8;--priInk:#fff;--red:#d62f2f}
+@media(prefers-color-scheme:dark){:root{--bg:#10151c;--card:#19212b;--ink:#e8edf2;--sub:#93a0ad;--line:#2a3441;--pri:#5b9bff;--priInk:#08111f;--red:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,sans-serif;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.wrap{max-width:760px;margin:0 auto;padding:12px 14px 40px}
+h2{font-size:16px;margin:0 0 10px}.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px}
+button{border:0;border-radius:10px;padding:10px 14px;background:var(--pri);color:var(--priInk);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--sub);border:1px solid var(--line)}
+button.sm{padding:5px 10px}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.fit{flex:none}
+.top{display:flex;justify-content:space-between;align-items:center;max-width:760px;margin:0 auto;padding:10px 14px 0}
+.tabs{display:flex;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;scrollbar-width:none}
+.tabs button{flex:1;min-width:64px;background:none;color:var(--sub);border-radius:0;padding:14px 8px;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--pri);border-bottom-color:var(--pri)}
+.seg,.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.seg button,.chips button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:500}
+.seg button.on,.chips button.on{background:var(--pri);color:var(--priInk);border-color:var(--pri)}
+.hh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.hh h2{margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.bd{font-size:11px;padding:2px 7px;border-radius:999px;font-weight:600}
+.bd.pfa{background:#fdeee3;color:#c4611a}.bd.ep{background:#efe6fb;color:#7a3fd1}
+.pill{font-size:12px;background:var(--bg);color:var(--sub);border-radius:999px;padding:5px 10px}
+.trow{display:grid;grid-template-columns:1fr 58px 58px 26px;align-items:center;border-top:1px solid var(--line);padding:11px 0;gap:4px}
+.trow.h{border-top:0;color:var(--sub);font-size:12px;padding:6px 0}
+.trow .r{text-align:right}
+.cur{background:none;color:var(--ink);padding:0;font-size:17px;font-weight:700;text-align:right}
+.cur.z{color:var(--sub);font-weight:500}.cur.neg{color:var(--red)}
+.us{color:var(--red);font-weight:600;text-align:right;font-size:14px}
+.pen{background:none;color:var(--sub);padding:2px;display:flex;justify-content:center}
+.item{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}.item .name{flex:1;min-width:0}.qty{font-weight:700;text-align:right}
+.tbl{display:grid;grid-template-columns:1fr 52px 52px 52px;gap:4px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+.tbl span+span{text-align:right}
+.tbl5{grid-template-columns:1fr 44px 44px 44px 58px}
+.tbl.tot{font-weight:700;border-top:2px solid var(--line)}
+#mdl{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#mdl .sheet{background:var(--card);width:min(560px,100%);border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#md-o button{display:block;width:100%;margin-bottom:8px;text-align:left}
+#md-o small{display:block;font-size:12px;font-weight:400;opacity:.85;margin-top:2px}
+.hide{display:none!important}
+.bd.ivl{background:#e3f6ee;color:#12805a}
+.sx{overflow-x:auto;margin:0 -4px}
+table.sch{border-collapse:collapse;width:100%;min-width:560px;font-size:13px}
+.sch th{color:var(--sub);font-weight:500;font-size:12px;padding:6px 4px;text-align:center;white-space:nowrap}
+.sch td{padding:8px 4px;border-top:1px solid var(--line);text-align:center;white-space:nowrap}
+.sch th:first-child,.sch td:first-child,.sch th:nth-child(2),.sch td:nth-child(2){text-align:left}
+.sch .hn{font-weight:600}.sch .dim td:first-child{color:transparent}
+.sch .nt{white-space:normal;text-align:left;color:var(--sub);font-size:12px;min-width:120px}
+.sch .t-th{color:var(--pri);font-weight:700}
+.sch .am,.sch .pm,.sch .al,.sch .fu{font-size:12px;font-weight:600;border-radius:6px}
+.sch td.am{background:#fff4d6;color:#8a6100}.sch td.pm{background:#e4efff;color:#1a56b0}
+.sch td.al{background:#e3f6ee;color:#12805a}.sch td.fu{background:#efe6fb;color:#6d33c4}
+@media(prefers-color-scheme:dark){.sch td.am{background:#3a3115;color:#f3cf6b}.sch td.pm{background:#1a2c47;color:#8db8ff}.sch td.al{background:#12332a;color:#6fd8ad}.sch td.fu{background:#2c2142;color:#c3a4f5}.bd.ivl{background:#12332a;color:#6fd8ad}}
+a{color:var(--pri)}
+#login{max-width:360px;margin:15vh auto;padding:16px}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1 style="font-size:22px">아트렘 재고관리</h1>
+  <p class="sub">이름을 고르고 비밀번호를 입력하세요.</p>
+  <select id="who"></select>
+  <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password">
+  <button id="go" style="width:100%">로그인</button>
+  <p id="err" class="sub" style="color:var(--red)"></p>
+</div>
+
+<div id="app" class="hide">
+ <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
+ <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
+ <div class="wrap">
+
+  <section id="t-stock">
+    <div class="card"><input id="q" placeholder="제품명 검색">
+      <div class="chips" id="chips"><button data-k="pfa" class="on">PFA</button><button data-k="ep">EP</button><button data-k="ivl">IVL</button></div>
+      <select id="hsel" style="margin:0"></select></div>
+    <div class="sub" style="margin:0 2px 10px">재고 숫자나 연필을 누르면 바로 고칠 수 있어요 · 고친 내용은 기록 탭 '수정'에 이름과 함께 남아요</div>
+    <div id="stocklist"><p class="sub">불러오는 중…</p></div>
+    <div id="ivlbox" class="hide">
+      <div class="card"><div class="hh"><h2>IVL 병원 외래 스케줄</h2><select id="sc-f" style="width:auto;margin:0"></select></div>
+        <div class="sub" style="margin-bottom:6px">파란 글씨는 오늘 요일이에요 · ✎로 고치고 ✕로 지워요</div>
+        <p id="schederr" class="sub" style="color:var(--red)"></p>
+        <div class="sx"><table class="sch" id="schtbl"></table></div></div>
+      <div class="card" id="sc-form"><h2 id="sc-title">스케줄 추가</h2>
+        <div class="row"><input id="sc-hn" placeholder="병원명"><input id="sc-dr" placeholder="의사"></div>
+        <div class="row" style="flex-wrap:wrap" id="sc-days"></div>
+        <input id="sc-nt" placeholder="비고 (예: 테크니션 선생님 먼저 만날 것)">
+        <div class="row"><button id="sc-save">추가</button><button class="ghost hide" id="sc-cancel">취소</button></div></div>
+    </div>
+  </section>
+
+  <section id="t-rec" class="hide"><div class="card"><h2>무엇을 기록하나요?</h2>
+    <div class="seg" id="r-kind"><button data-k="in" class="on">입고 (납품)</button><button data-k="us">사용</button><button data-k="chk">재고 확인</button></div>
+    <div class="sub" style="margin-bottom:6px">분류</div>
+    <div class="seg" id="r-cat"><button data-c="pfa" class="on">PFA</button><button data-c="ep">EP</button><button data-c="ivl">IVL</button></div>
+    <div class="row"><select id="r-h"></select><input id="r-d" type="date"></div>
+    <div id="rows"></div>
+    <button class="ghost" id="r-more" style="width:100%;margin-bottom:8px">+ 품목 추가</button>
+    <input id="r-m" placeholder="메모 (선택)">
+    <button id="r-save" style="width:100%">한 번에 저장</button></div></section>
+
+  <section id="t-use" class="hide">
+    <div class="chips" id="u-chips"><button data-k="pfa" class="on">PFA</button><button data-k="ep">EP</button><button data-k="ivl">IVL</button></div>
+    <div class="card"><h2>월별 수량</h2>
+      <div class="row"><select id="u-m"></select><select id="u-h"></select></div>
+      <div class="tbl tbl5 sub"><span>제품</span><span>입고</span><span>사용</span><span>정정</span><span>월말 재고</span></div><div id="uselist"></div></div>
+    <div class="card"><h2>월별 합계</h2>
+      <div class="tbl sub"><span>월</span><span>입고</span><span>사용</span><span>재고</span></div><div id="monthly"></div></div>
+  </section>
+
+  <section id="t-his" class="hide"><select id="h-f"><option value="">전체</option><option value="in">입고</option><option value="us">사용</option><option value="adj">수정</option><option value="fix">정정</option></select><div id="hislist"></div></section>
+
+  <section id="t-set" class="hide">
+    <div class="card"><h2>병원</h2><div class="sub" style="margin-bottom:8px">PFA·EP·IVL 버튼으로 병원 구분을 켜고 끌 수 있어요 (여러 개 켜도 돼요)</div><div id="hset"></div>
+      <input id="s-hn" placeholder="병원명" style="margin-top:8px">
+      <div class="row"><label><input type="checkbox" id="s-pfa" style="width:auto"> PFA</label><label><input type="checkbox" id="s-ep" style="width:auto"> EP</label><label><input type="checkbox" id="s-ivl" style="width:auto"> IVL</label></div>
+      <button id="s-hadd" style="width:100%;margin-top:8px">병원 추가</button></div>
+    <div class="card"><h2>제품 추가</h2><select id="s-pc"><option value="bs">보스턴 (PFA)</option><option value="jc">J cath (EP 카테터)</option><option value="iv">IVL (LigMagic)</option></select>
+      <input id="s-pg" placeholder="종류 (선택)"><input id="s-pn" placeholder="규격 / 제품명"><button id="s-padd" style="width:100%">제품 추가</button></div>
+    <div class="card"><h2>병원별 취급 제품</h2><select id="s-h"></select><select id="s-p"></select>
+      <div class="row"><button id="s-ia">추가</button><button class="ghost" id="s-ir">제거</button></div></div>
+    <div class="card"><h2>백업 / 옮기기</h2><div class="sub" style="margin-bottom:8px">백업 내용을 붙여넣고 가져오기를 누르면 현재 재고 데이터가 그 내용으로 바뀌어요.</div>
+      <textarea id="bk" rows="5" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px"></textarea>
+      <div class="row"><button class="ghost" id="bk-mk">백업 내용 만들기</button><button id="bk-im">가져오기</button></div></div>
+  </section>
+
+  <section id="t-exp" class="hide">
+    <div class="card"><div class="sub" id="mlabel"></div><div style="font-size:26px;font-weight:700" id="mtotal"></div><div class="sub">내 이번 달 지출</div></div>
+    <div class="card"><h2>지출 입력</h2>
+      <div class="row"><input id="e-d" type="date"><select id="e-s"></select></div>
+      <input id="e-a" type="number" inputmode="numeric" placeholder="금액(원)"><input id="e-m" placeholder="메모 (예: 대전 출장 점심)"><input id="e-f" type="file" accept="image/*">
+      <button id="e-add" style="width:100%">저장</button></div>
+    <div class="card"><div class="row"><input id="e-mon" type="month" style="margin:0"><button class="fit ghost" id="e-csv">엑셀로 내보내기</button></div><div id="sumcat" class="sub" style="margin-top:8px"></div></div>
+    <div id="explist"></div>
+  </section>
+ </div>
+</div>
+
+<div id="mdl" class="hide"><div class="sheet">
+  <h2 id="md-t" style="margin-bottom:2px"></h2><div class="sub" id="md-s" style="margin-bottom:10px"></div>
+  <input id="md-n" type="number" inputmode="numeric" min="0" style="font-size:20px;font-weight:700">
+  <div id="md-o"></div>
+  <button class="ghost" id="md-x" style="width:100%">닫기</button>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL='https://rvopcwpzoezvjsxelzit.supabase.co', SB_KEY='sb_publishable_JIFRx0sy9w9-_FcJvj7D2Q_83ZOcKwY';
+const USERS=['문철민','이서경','신대경','복진솔','박소윤']; // 로그인 이메일: u1~u5@atrem.app
+const SUBS={식대:'복리후생비',접대비:'기업업무추진비',교통비:'여비교통비',주유:'여비교통비',통행료:'여비교통비',숙박비:'여비교통비',소모품:'기타',통신비:'기타',기타:'기타'};
+const PEN='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>';
+
+let sb=null;try{sb=supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Number(n).toLocaleString('ko-KR')+'원';
+const today=()=>new Date().toISOString().slice(0,10), CUR=today().slice(0,7);
+let me=null,H=[],P=[],T=[],exps=[],kind='pfa',uk='pfa',hosp='',rk='in',rc='pfa',S=null,sEdit=null;
+const DAYS=['월','화','수','목','금','토'],SOPT=['','오전','오후','오전·오후','풀타임'];
+
+USERS.forEach((n,i)=>$('who').add(new Option(n,i)));
+Object.keys(SUBS).forEach(s=>$('e-s').add(new Option(s+' ('+SUBS[s]+')',s)));
+$('e-d').value=today();$('e-mon').value=CUR;$('r-d').value=today();
+
+/* 로그인 */
+async function login(){
+  $('err').textContent='';
+  if(!sb){$('err').textContent='Supabase 연결 설정이 안 됐어요.';return}
+  const i=+$('who').value;
+  const {error}=await sb.auth.signInWithPassword({email:'u'+(i+1)+'@atrem.app',password:$('pw').value});
+  if(error){$('err').textContent='로그인에 실패했어요. 비밀번호를 확인하세요.';return}
+  start(i);
+}
+async function start(i){
+  me={i,name:USERS[i]};
+  $('login').classList.add('hide');$('app').classList.remove('hide');
+  $('hello').textContent=me.name+'님';
+  await Promise.all([loadInv(),loadExp(),loadSched()]);
+}
+$('go').onclick=login;$('pw').onkeydown=e=>{if(e.key==='Enter')login()};
+$('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+if(sb)sb.auth.getSession().then(({data})=>{const u=data.session?.user?.email?.match(/^u(\d)@/);if(u)start(+u[1]-1)});
+
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  ['stock','rec','use','his','set','exp'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+  scrollTo(0,0);
+});
+function seg(id,fn){document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));fn(b)})}
+
+/* 재고 */
+const nm=(a,id)=>a.find(x=>x.id===id)?.name||id;
+const pl=id=>{const q=P.find(x=>x.id===id);return q?q.name+(q.grp?' ('+q.grp+')':''):id};
+const sgn=x=>x.t==='us'?-x.q:x.q;
+const stock=(h,p)=>T.reduce((s,x)=>x.loc===h&&x.p===p?s+sgn(x):s,0);
+const lastDec=(h,p)=>{const x=T.find(x=>x.loc===h&&x.p===p&&(x.t==='us'||(x.t==='adj'&&x.q<0)));return x?(x.t==='us'?x.q:-x.q):0};
+const KC={pfa:'bs',ep:'jc',ivl:'iv'},inK=p=>!kind||p?.cat===KC[kind];
+const monthUse=h=>T.reduce((s,x)=>x.t==='us'&&x.loc===h&&x.at.startsWith(CUR)&&inK(P.find(y=>y.id===x.p))?s+x.q:s,0);
+const dstr=s=>new Date(s).toLocaleDateString('ko-KR');
+const lab=x=>({in:'입고 +',us:'사용 −',adj:'수정 '+(x.q>0?'+':''),fix:'정정 '+(x.q>0?'+':'')}[x.t])+x.q;
+
+async function loadInv(){
+  const r=await Promise.all([sb.from('hospitals').select('*').order('sort'),sb.from('products').select('*').order('sort'),sb.from('tx').select('*').order('at',{ascending:false}).order('id',{ascending:false}).range(0,4999)]);
+  const e=r.find(x=>x.error)?.error;
+  if(e){$('stocklist').innerHTML='<p style="color:var(--red)">재고를 불러오지 못했어요: '+esc(e.message)+'</p>';return}
+  H=r[0].data;P=r[1].data;T=r[2].data;renderAll();
+}
+function renderAll(){renderStock();fillSel();renderUse();renderHis();renderSet()}
+function renderStock(){
+  const q=$('q').value.trim().toLowerCase(),hs=H.filter(h=>!kind||h[kind]);
+  const v=hosp&&hs.some(h=>h.id===hosp)?hosp:'';hosp=v;
+  $('hsel').innerHTML='<option value="">병원 전체 ('+hs.length+'곳)</option>'+hs.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');$('hsel').value=v;
+  const html=hs.filter(h=>!v||h.id===v).map(h=>{
+    const ps=P.filter(p=>inK(p)&&(h.items||[]).includes(p.id)&&(!q||pl(p.id).toLowerCase().includes(q)));
+    if(q&&!ps.length)return '';
+    const tot=P.filter(p=>inK(p)&&(h.items||[]).includes(p.id)).reduce((s,p)=>s+stock(h.id,p.id),0);
+    const rows=ps.map(p=>{const n=stock(h.id,p.id),d=lastDec(h.id,p.id);
+      return `<div class="trow"><span>${esc(pl(p.id))}</span><button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button><span class="us">${d?'−'+d:''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`}).join('');
+    return `<div class="card"><div class="hh"><h2>${esc(h.name)} ${h.pfa?'<span class="bd pfa">PFA</span>':''}${h.ep?'<span class="bd ep">EP</span>':''}${h.ivl?'<span class="bd ivl">IVL</span>':''}</h2><span class="pill">재고 ${tot} · 이번 달 사용 ${monthUse(h.id)}</span></div>
+      <div class="trow h"><span>제품</span><span class="r">현재고</span><span class="r">사용량</span><span></span></div>${rows||'<div class="sub">취급 제품이 없어요. 설정에서 추가하세요.</div>'}</div>`}).join('');
+  $('stocklist').innerHTML=html||'<p class="sub">표시할 병원이 없어요. 설정에서 백업을 가져오거나 병원을 추가하세요.</p>';
+  $('ivlbox').classList.toggle('hide',kind!=='ivl');
+  renderSched();
+}
+
+/* IVL 외래 스케줄 */
+async function loadSched(){
+  const {data,error}=await sb.from('ivl_sched').select('*').order('sort').order('id');
+  if(error){S=null;$('schederr').textContent='스케줄을 불러오지 못했어요. ivl.sql을 실행했는지 확인하세요. ('+error.message+')';return}
+  S=data;$('schederr').textContent='';renderSched();
+}
+const dcls=v=>({'오전':'am','오후':'pm','오전·오후':'al','풀타임':'fu'}[v]||'');
+function renderSched(){
+  if(!S)return;
+  const fv=$('sc-f').value,hos=[...new Set(S.map(r=>r.hospital))];
+  $('sc-f').innerHTML='<option value="">병원 전체</option>'+hos.map(h=>`<option>${esc(h)}</option>`).join('');$('sc-f').value=hos.includes(fv)?fv:'';
+  const td=new Date().getDay()-1,f=$('sc-f').value;let prev='';
+  $('schtbl').innerHTML=`<tr><th>병원</th><th>의사</th>${DAYS.map((d,i)=>`<th class="${i===td?'t-th':''}">${d}</th>`).join('')}<th>비고</th><th></th></tr>`+
+    S.filter(r=>!f||r.hospital===f).map(r=>{const same=r.hospital===prev;prev=r.hospital;
+      return `<tr class="${same?'dim':''}"><td class="hn">${esc(r.hospital)}</td><td>${esc(r.doctor)}</td>${DAYS.map((d,i)=>{const v=r['d'+(i+1)]||'';return `<td class="${dcls(v)}">${esc(v)}</td>`}).join('')}<td class="nt">${esc(r.note||'')}</td><td style="white-space:nowrap"><button class="pen" style="display:inline-flex" aria-label="수정" onclick="schedEdit(${r.id})">${PEN}</button><button class="pen" style="display:inline-flex" aria-label="삭제" onclick="schedDel(${r.id})">✕</button></td></tr>`}).join('');
+}
+$('sc-days').innerHTML=DAYS.map((d,i)=>`<label class="sub" style="flex:1;min-width:92px">${d}<select id="sc-d${i}" style="margin:2px 0 0">${SOPT.map(o=>`<option value="${o}">${o||'없음'}</option>`).join('')}</select></label>`).join('');
+$('sc-f').onchange=renderSched;
+function schedReset(){sEdit=null;['sc-hn','sc-dr','sc-nt'].forEach(k=>$(k).value='');DAYS.forEach((d,i)=>$('sc-d'+i).value='');$('sc-title').textContent='스케줄 추가';$('sc-save').textContent='추가';$('sc-cancel').classList.add('hide')}
+function schedEdit(id){
+  const r=S.find(x=>x.id===id);if(!r)return;sEdit=id;
+  $('sc-hn').value=r.hospital;$('sc-dr').value=r.doctor;$('sc-nt').value=r.note||'';DAYS.forEach((d,i)=>$('sc-d'+i).value=r['d'+(i+1)]||'');
+  $('sc-title').textContent='스케줄 수정';$('sc-save').textContent='수정 저장';$('sc-cancel').classList.remove('hide');$('sc-form').scrollIntoView({behavior:'smooth'});
+}
+async function schedDel(id){
+  const r=S.find(x=>x.id===id);if(!r||!confirm(r.hospital+' '+r.doctor+' 일정을 지울까요?'))return;
+  const {error}=await sb.from('ivl_sched').delete().eq('id',id);if(error)return alert(error.message);loadSched();
+}
+$('sc-cancel').onclick=schedReset;
+$('sc-save').onclick=async()=>{
+  const hospital=$('sc-hn').value.trim(),doctor=$('sc-dr').value.trim();
+  if(!hospital||!doctor)return alert('병원과 의사 이름을 입력하세요.');
+  const row={hospital,doctor,note:$('sc-nt').value.trim()};DAYS.forEach((d,i)=>row['d'+(i+1)]=$('sc-d'+i).value);
+  const {error}=sEdit?await sb.from('ivl_sched').update(row).eq('id',sEdit):await sb.from('ivl_sched').insert({...row,sort:(S?.length||0)+1});
+  if(error)return alert(error.message);schedReset();loadSched();
+};
+function fillSel(){
+  const ho='<option value="">전체 병원</option>'+H.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');
+  const keep=(id,html)=>{const v=$(id).value;$(id).innerHTML=html;if(v)$(id).value=v};
+  keep('u-h',ho);keep('s-h',H.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join(''));
+  keep('u-m','<option value="">전체 기간</option>'+[...new Set(T.map(x=>x.at.slice(0,7)))].sort().reverse().map(m=>`<option value="${m}">${m.replace('-','년 ')}월</option>`).join(''));
+  $('s-p').innerHTML=P.map(p=>`<option value="${p.id}">${esc(({bs:'[PFA] ',jc:'[EP] ',iv:'[IVL] '}[p.cat]||'')+pl(p.id))}</option>`).join('');
+  recHosp();
+}
+async function addTxs(rows){
+  const {error}=await sb.from('tx').insert(rows);
+  if(error){alert(error.message);return false}
+  loadInv();return true;
+}
+const mk=(i,o)=>({id:Date.now()*1000+i,by_name:me.name,at:(o.date||today())+'T03:00:00Z',m:'',auto:0,...o,date:undefined});
+/* 재고 수정: 사용 / 입고 / 정정 을 직접 고르고, 방금 입력은 취소할 수 있어요 */
+let ed=null;
+function editQty(h,p){
+  ed={h,p,cur:stock(h,p)};
+  $('md-t').textContent=nm(H,h)+' · '+pl(p);$('md-s').textContent='현재 재고 '+ed.cur+'개 · 실제 수량을 입력하세요';
+  $('md-n').value=ed.cur;mdOpts();$('mdl').classList.remove('hide');
+  setTimeout(()=>{$('md-n').focus();$('md-n').select()},50);
+}
+function mdClose(){$('mdl').classList.add('hide');ed=null}
+function mdOpts(){
+  const box=$('md-o'),s=$('md-n').value.trim();box.innerHTML='';
+  if(!ed||s===''||isNaN(s))return;
+  const v=Math.round(+s),d=v-ed.cur;if(v<0||d===0)return;
+  const last=T.find(x=>x.loc===ed.h&&x.p===ed.p);
+  const add=(title,sub,fn,ghost)=>{const b=document.createElement('button');if(ghost)b.className='ghost';b.innerHTML=title+'<small>'+sub+'</small>';b.onclick=fn;box.appendChild(b)};
+  const save=(t,q,m)=>async()=>{const h=ed.h,p=ed.p;mdClose();await addTxs([mk(0,{t,p,loc:h,q,m})])};
+  if(last&&v===ed.cur-sgn(last))add('방금 입력 취소하기',dstr(last.at)+' '+esc(last.by_name||'')+' · '+lab(last)+' 기록을 지우고 '+v+'개로 되돌려요 (사용량에 안 남아요)',async()=>{const id=last.id;mdClose();const {error}=await sb.from('tx').delete().eq('id',id);if(error)return alert(error.message);loadInv()});
+  if(d<0)add('사용했어요','사용량 −'+(-d)+'로 기록돼요',save('us',-d,'재고 '+ed.cur+'→'+v),false);
+  else add('입고됐어요','입고 +'+d+'로 기록돼요',save('in',d,'재고 '+ed.cur+'→'+v),false);
+  add('잘못 입력해서 정정','사용량·입고에 잡히지 않고 재고만 '+v+'개로 맞춰요',save('fix',d,'정정 '+ed.cur+'→'+v),true);
+}
+$('md-n').oninput=mdOpts;$('md-x').onclick=mdClose;$('mdl').onclick=e=>{if(e.target===$('mdl'))mdClose()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ed)mdClose()});
+$('q').oninput=renderStock;$('hsel').onchange=()=>{hosp=$('hsel').value;renderStock()};
+seg('chips',b=>{kind=b.dataset.k;hosp='';renderStock()});
+
+/* 입력 */
+function prodOpts(){const h=H.find(x=>x.id===$('r-h').value);return P.filter(p=>p.cat===KC[rc]&&(h?.items||[]).includes(p.id)).map(p=>`<option value="${p.id}">${esc(pl(p.id))}</option>`).join('')}
+function addRow(){const d=document.createElement('div');d.className='row rr';d.innerHTML=`<select class="rp">${prodOpts()}</select><input class="rq" type="number" inputmode="numeric" placeholder="${rk==='chk'?'실제 수량':'수량'}">`;$('rows').appendChild(d)}
+function resetRows(){$('rows').innerHTML='';addRow()}
+function recHosp(){const v=$('r-h').value;$('r-h').innerHTML=H.filter(h=>h[rc]).map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');if(v)$('r-h').value=v;if(!$('rows').children.length)resetRows()}
+seg('r-kind',b=>{rk=b.dataset.k;resetRows()});
+seg('r-cat',b=>{rc=b.dataset.c;$('r-h').value='';recHosp();resetRows()});
+$('r-h').onchange=resetRows;$('r-more').onclick=addRow;
+$('r-save').onclick=async()=>{
+  const h=$('r-h').value,date=$('r-d').value,memo=$('r-m').value.trim();
+  const rows=[...document.querySelectorAll('#rows .rr')].map(r=>({p:r.querySelector('.rp').value,q:r.querySelector('.rq').value})).filter(r=>r.p&&r.q!=='');
+  if(!h||!rows.length)return alert('병원과 품목·수량을 입력하세요.');
+  const out=[];
+  rows.forEach((r,i)=>{
+    const q=Math.round(+r.q);if(isNaN(q)||q<0)return;
+    if(rk==='chk'){const cur=stock(h,r.p),d=q-cur;if(!d)return;out.push(mk(i,{t:d>0?'in':'us',p:r.p,loc:h,q:Math.abs(d),m:'재고 확인 '+cur+'→'+q+(memo?' · '+memo:''),auto:1,date}))}
+    else if(q>0)out.push(mk(i,{t:rk,p:r.p,loc:h,q,m:memo,date}));
+  });
+  if(!out.length)return alert('저장할 내용이 없어요. 수량을 확인하세요.');
+  if(await addTxs(out)){$('r-m').value='';resetRows();alert(out.length+'건 저장했어요.')}
+};
+
+/* 사용량 · 기록 */
+function renderUse(){
+  const m=$('u-m').value,h=$('u-h').value,ps=P.filter(p=>p.cat===KC[uk]),ids=new Set(ps.map(p=>p.id));
+  const TT=T.filter(x=>ids.has(x.p)&&(!h||x.loc===h)),inM=x=>!m||x.at.startsWith(m);
+  const sum=(f,fn)=>f.reduce((a,x)=>a+fn(x),0),end=m?m+'-31T23:59:59':'9999';
+  const sg=n=>n?(n>0?'+':'')+n:'';
+  let ti=0,tu=0,ta=0,ts=0;
+  const rows=ps.map(p=>{const f=TT.filter(x=>x.p===p.id),fm=f.filter(inM);
+    const r={p,i:sum(fm.filter(x=>x.t==='in'),x=>x.q),u:sum(fm.filter(x=>x.t==='us'),x=>x.q),a:sum(fm.filter(x=>x.t==='adj'||x.t==='fix'),x=>x.q),s:sum(f.filter(x=>x.at<=end),sgn)};
+    ti+=r.i;tu+=r.u;ta+=r.a;ts+=r.s;return r}).filter(r=>r.i||r.u||r.a||r.s);
+  $('uselist').innerHTML=rows.map(r=>`<div class="tbl tbl5"><span>${esc(pl(r.p.id))}</span><span>${r.i||''}</span><span class="us">${r.u||''}</span><span>${sg(r.a)}</span><span><b>${r.s}</b></span></div>`).join('')
+    +(rows.length?`<div class="tbl tbl5 tot"><span>합계</span><span>${ti||''}</span><span class="us">${tu||''}</span><span>${sg(ta)}</span><span>${ts}</span></div>`:'<p class="sub">이 기간의 기록이 없어요.</p>');
+  const ms=[...new Set(TT.map(x=>x.at.slice(0,7)))].sort().reverse().slice(0,12);
+  $('monthly').innerHTML=ms.map(mo=>{const e=mo+'-31T23:59:59',f=TT.filter(x=>x.at.startsWith(mo));
+    return `<div class="tbl"><span>${mo.replace('-','년 ')}월</span><span>${sum(f.filter(x=>x.t==='in'),x=>x.q)||''}</span><span class="us">${sum(f.filter(x=>x.t==='us'),x=>x.q)||''}</span><span><b>${sum(TT.filter(x=>x.at<=e),sgn)}</b></span></div>`}).join('')||'<p class="sub">기록이 없어요.</p>';
+}
+$('u-m').onchange=renderUse;$('u-h').onchange=renderUse;
+seg('u-chips',b=>{uk=b.dataset.k;renderUse()});
+function renderHis(){
+  const f=$('h-f').value;
+  $('hislist').innerHTML=T.filter(x=>!f||x.t===f).slice(0,100).map(x=>`<div class="card"><div class="item"><div class="name">${esc(nm(H,x.loc))} · ${esc(pl(x.p))}<div class="sub">${dstr(x.at)} · ${esc(x.by_name||'')}${x.m?' · '+esc(x.m):''}</div></div><span class="qty">${lab(x)}</span><button class="ghost sm" aria-label="기록 삭제" onclick="delTx(${x.id})">삭제</button></div></div>`).join('')||'<p class="sub">기록이 없어요.</p>';
+}
+async function delTx(id){
+  const x=T.find(t=>t.id===id);if(!x)return;
+  if(!confirm(nm(H,x.loc)+' · '+pl(x.p)+'\n'+lab(x)+' 기록을 지울까요? 재고가 그만큼 되돌아가요.'))return;
+  const {error}=await sb.from('tx').delete().eq('id',id);if(error)return alert(error.message);loadInv();
+}
+$('h-f').onchange=renderHis;
+
+/* 설정 */
+function renderSet(){
+  $('hset').innerHTML=H.map(h=>`<div class="item"><div class="name">${esc(h.name)}</div>
+    <button class="sm ${h.pfa?'':'ghost'}" onclick="flag('${h.id}','pfa',${h.pfa?0:1})">PFA</button>
+    <button class="sm ${h.ep?'':'ghost'}" onclick="flag('${h.id}','ep',${h.ep?0:1})">EP</button>
+    <button class="sm ${h.ivl?'':'ghost'}" onclick="flag('${h.id}','ivl',${h.ivl?0:1})">IVL</button></div>`).join('');
+}
+async function flag(id,k,v){const {error}=await sb.from('hospitals').update({[k]:v}).eq('id',id);if(error)return alert(error.message);loadInv()}
+$('s-hadd').onclick=async()=>{
+  const name=$('s-hn').value.trim();if(!name)return;
+  const {error}=await sb.from('hospitals').insert({id:'h'+Date.now(),name,pfa:$('s-pfa').checked?1:0,ep:$('s-ep').checked?1:0,ivl:$('s-ivl').checked?1:0,items:[],sort:H.length});
+  if(error)return alert(error.message);$('s-hn').value='';loadInv();
+};
+$('s-padd').onclick=async()=>{
+  const name=$('s-pn').value.trim();if(!name)return;
+  const {error}=await sb.from('products').insert({id:'p'+Date.now(),name,cat:$('s-pc').value,grp:$('s-pg').value.trim(),sort:P.length});
+  if(error)return alert(error.message);$('s-pn').value='';$('s-pg').value='';loadInv();
+};
+async function setItem(add){
+  const h=H.find(x=>x.id===$('s-h').value),p=$('s-p').value;if(!h||!p)return;
+  const s=new Set(h.items||[]);add?s.add(p):s.delete(p);
+  const {error}=await sb.from('hospitals').update({items:[...s]}).eq('id',h.id);
+  if(error)return alert(error.message);loadInv();
+}
+$('s-ia').onclick=()=>setItem(true);$('s-ir').onclick=()=>setItem(false);
+$('bk-mk').onclick=()=>{
+  $('bk').value=JSON.stringify({locs:H.map(h=>({id:h.id,name:h.name,kind:'hp',pfa:h.pfa,ep:h.ep,ivl:h.ivl,items:h.items||[]})),prods:P.map(p=>({id:p.id,name:p.name,cat:p.cat,grp:p.grp})),
+    tx:T.map(x=>({id:x.id,t:x.t,p:x.p,lot:'',q:x.q,at:x.at,m:x.m||'',byName:x.by_name,[x.t==='us'?'from':'to']:x.loc}))});
+  $('bk').select();
+};
+$('bk-im').onclick=async()=>{
+  let d;try{d=JSON.parse($('bk').value)}catch(e){return alert('백업 내용이 올바르지 않아요. 전체를 복사했는지 확인하세요.')}
+  if(!d.locs||!d.prods||!d.tx)return alert('병원·제품·기록이 들어 있는 백업이 아니에요.');
+  if(!confirm('현재 PFA·EP 재고 데이터가 이 백업 내용으로 바뀌어요. (IVL 데이터는 그대로 남아요) 계속할까요?'))return;
+  const iv=H.filter(h=>h.ivl).map(h=>h.id);
+  const del=await Promise.all([iv.length?sb.from('tx').delete().not('loc','in','('+iv.join(',')+')'):sb.from('tx').delete().neq('id',-1),sb.from('hospitals').delete().neq('ivl',1),sb.from('products').delete().neq('cat','iv')]);
+  if(del.find(x=>x.error))return alert('기존 데이터 정리 실패: '+del.find(x=>x.error).error.message);
+  const jobs=[sb.from('hospitals').insert(d.locs.map((l,i)=>({id:l.id,name:l.name,pfa:l.pfa?1:0,ep:l.ep?1:0,ivl:l.ivl?1:0,items:l.items||[],sort:i}))),
+    sb.from('products').insert(d.prods.map((p,i)=>({id:p.id,name:p.name,cat:p.cat,grp:p.grp||'',sort:i})))];
+  const rows=d.tx.map(x=>({id:x.id,t:x.t,p:x.p,loc:x.to||x.from,q:x.q,at:x.at,m:x.m||'',by_name:x.byName||'',auto:x.auto?1:0}));
+  for(let i=0;i<rows.length;i+=200)jobs.push(sb.from('tx').insert(rows.slice(i,i+200)));
+  const res=await Promise.all(jobs),bad=res.find(x=>x.error);
+  if(bad)return alert('가져오기 실패: '+bad.error.message);
+  alert('가져왔어요. 병원 '+d.locs.length+'곳, 제품 '+d.prods.length+'종, 기록 '+rows.length+'건');
+  $('bk').value='';loadInv();
+};
+
+/* 지출 */
+async function loadExp(){
+  const {data,error}=await sb.from('expenses').select('*').order('spent_on',{ascending:false});
+  if(error){$('sumcat').textContent='지출을 불러오지 못했어요: '+error.message;return}
+  exps=data;renderExp();
+}
+const inMonth=()=>exps.filter(e=>e.spent_on.startsWith($('e-mon').value));
+function renderExp(){
+  const list=inMonth(),cat={};
+  list.forEach(e=>cat[e.category]=(cat[e.category]||0)+e.amount);
+  $('sumcat').innerHTML='합계 <b>'+won(list.reduce((s,e)=>s+e.amount,0))+'</b><br>'+(Object.entries(cat).map(([k,v])=>k+' '+won(v)).join(' / ')||'이 달 내역이 없어요.');
+  $('explist').innerHTML=list.map(e=>`<div class="card"><div class="item"><div class="name">${esc(e.subcategory)} · ${won(e.amount)}<div class="sub">${e.spent_on} · ${esc(e.category)}${e.memo?' · '+esc(e.memo):''}</div></div>
+    ${e.receipt_path?`<button class="ghost sm" onclick="showRc('${esc(e.receipt_path)}')">영수증</button>`:''}<button class="ghost sm" onclick="delExp('${e.id}')">삭제</button></div></div>`).join('');
+  $('mlabel').textContent=CUR.replace('-','년 ')+'월';
+  $('mtotal').textContent=won(exps.filter(e=>e.spent_on.startsWith(CUR)).reduce((s,e)=>s+e.amount,0));
+}
+$('e-mon').onchange=renderExp;
+$('e-add').onclick=async()=>{
+  const amount=+$('e-a').value;
+  if(!amount||!$('e-d').value)return alert('날짜와 금액을 입력하세요.');
+  const {data:{user}}=await sb.auth.getUser();
+  let receipt_path=null;const f=$('e-f').files[0];
+  if(f){receipt_path=user.id+'/'+Date.now()+'_'+f.name.replace(/[^\w.]/g,'_');
+    const {error}=await sb.storage.from('receipts').upload(receipt_path,f);if(error)return alert('사진 업로드 실패: '+error.message)}
+  const sub=$('e-s').value;
+  const {error}=await sb.from('expenses').insert({user_name:me.name,spent_on:$('e-d').value,category:SUBS[sub],subcategory:sub,amount,memo:$('e-m').value.trim()||null,receipt_path});
+  if(error)return alert(error.message);
+  ['e-a','e-m','e-f'].forEach(k=>$(k).value='');loadExp();
+};
+async function showRc(p){const {data}=await sb.storage.from('receipts').createSignedUrl(p,300);if(data)window.open(data.signedUrl,'_blank')}
+async function delExp(id){
+  if(!confirm('이 지출을 삭제할까요?'))return;
+  const e=exps.find(x=>x.id===id);
+  if(e.receipt_path)await sb.storage.from('receipts').remove([e.receipt_path]);
+  await sb.from('expenses').delete().eq('id',id);loadExp();
+}
+$('e-csv').onclick=()=>{
+  const list=inMonth().slice().reverse();
+  if(!list.length)return alert('내보낼 내역이 없어요.');
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['날짜','작성자','대분류','소분류','금액','메모'],...list.map(e=>[e.spent_on,e.user_name,e.category,e.subcategory,e.amount,e.memo])];
+  const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='아트렘_지출내역서_'+$('e-mon').value+'.csv';a.click();
+};
+</script>
+</body>
+</html>
