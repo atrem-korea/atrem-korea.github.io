@@ -105,10 +105,12 @@ a{color:var(--pri)}
   </section>
 
   <section id="t-rec" class="hide"><div class="card"><h2>무엇을 기록하나요?</h2>
-    <div class="seg" id="r-kind"><button data-k="in" class="on">입고 (납품)</button><button data-k="us">사용</button><button data-k="chk">재고 확인</button></div>
+    <div class="seg" id="r-kind"><button data-k="in" class="on">입고 (납품)</button><button data-k="us">사용</button><button data-k="set">시술 세트</button><button data-k="chk">재고 확인</button></div>
     <div class="sub" style="margin-bottom:6px">분류</div>
     <div class="seg" id="r-cat"><button data-c="pfa" class="on">PFA</button><button data-c="ep">EP</button><button data-c="ivl">IVL</button></div>
     <div class="row"><select id="r-h"></select><input id="r-d" type="date"></div>
+    <div id="setbox" class="hide"><div class="sub" style="margin:6px 0">시술 1건에 같이 쓰는 제품을 체크하고, 그날 시술 건수를 넣으세요. 체크한 제품이 건수만큼 한 번에 빠져요.</div>
+      <div class="row"><span style="align-self:center">시술 건수</span><input id="set-n" type="number" inputmode="numeric" min="1" value="1"></div><div id="set-list"></div></div>
     <div id="rows"></div>
     <button class="ghost" id="r-more" style="width:100%;margin-bottom:8px">+ 품목 추가</button>
     <input id="r-m" placeholder="메모 (선택)">
@@ -123,7 +125,7 @@ a{color:var(--pri)}
       <div class="tbl sub"><span>월</span><span>입고</span><span>사용</span><span>재고</span></div><div id="monthly"></div></div>
   </section>
 
-  <section id="t-his" class="hide"><select id="h-f"><option value="">전체</option><option value="in">입고</option><option value="us">사용</option><option value="adj">수정</option><option value="fix">정정</option></select><div id="hislist"></div></section>
+  <section id="t-his" class="hide"><select id="h-f"><option value="">전체</option><option value="in">입고</option><option value="us">사용</option><option value="adj">수정</option><option value="fix">정정</option></select><button class="ghost" id="h-fixauto" style="width:100%;margin:8px 0" onclick="fixAuto()">"재고 확인" 기록 한 번에 정정으로 바꾸기</button><div id="hislist"></div></section>
 
   <section id="t-set" class="hide">
     <div class="card"><h2>병원</h2><div class="sub" style="margin-bottom:8px">PFA·EP·IVL 버튼으로 병원 구분을 켜고 끌 수 있어요 (여러 개 켜도 돼요)</div><div id="hset"></div>
@@ -319,19 +321,32 @@ seg('chips',b=>{kind=b.dataset.k;hosp='';renderStock()});
 /* 입력 */
 function prodOpts(){const h=H.find(x=>x.id===$('r-h').value);return P.filter(p=>p.cat===KC[rc]&&h&&has(h,p)).map(p=>`<option value="${p.id}">${esc(pl(p.id))}</option>`).join('')}
 function addRow(){const d=document.createElement('div');d.className='row rr';d.innerHTML=`<select class="rp">${prodOpts()}</select><input class="rq" type="number" inputmode="numeric" placeholder="${rk==='chk'?'실제 수량':'수량'}">`;$('rows').appendChild(d)}
-function resetRows(){$('rows').innerHTML='';addRow()}
+const setKey=()=>'set_'+$('r-h').value+'_'+rc;
+function setList(){const h=H.find(x=>x.id===$('r-h').value);let sv=null;try{sv=JSON.parse(localStorage.getItem(setKey())||'null')}catch(e){}
+  $('set-list').innerHTML=P.filter(p=>p.cat===KC[rc]&&h&&has(h,p)).map(p=>`<label class="item" style="gap:8px"><input type="checkbox" class="sp" value="${p.id}" ${sv&&sv.includes(p.id)?'checked':''}><span class="name">${esc(pl(p.id))}<span class="sub"> · 현재 ${stock(h.id,p.id)}</span></span></label>`).join('')}
+function resetRows(){const st=rk==='set';$('setbox').classList.toggle('hide',!st);$('rows').classList.toggle('hide',st);$('r-more').classList.toggle('hide',st);
+  if(st){setList();return}
+  $('rows').innerHTML='';addRow()}
 function recHosp(){const v=$('r-h').value;$('r-h').innerHTML=H.filter(h=>h[rc]).map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');if(v)$('r-h').value=v;if(!$('rows').children.length)resetRows()}
 seg('r-kind',b=>{rk=b.dataset.k;resetRows()});
 seg('r-cat',b=>{rc=b.dataset.c;$('r-h').value='';recHosp();resetRows()});
 $('r-h').onchange=resetRows;$('r-more').onclick=addRow;
 $('r-save').onclick=async()=>{
   const h=$('r-h').value,date=$('r-d').value,memo=$('r-m').value.trim();
+  if(rk==='set'){
+    const n=Math.round(+$('set-n').value),ids=[...document.querySelectorAll('#set-list .sp:checked')].map(c=>c.value);
+    if(!h||!ids.length||!(n>0))return alert('병원, 제품, 시술 건수를 확인하세요.');
+    try{localStorage.setItem(setKey(),JSON.stringify(ids))}catch(e){}
+    const out=ids.map((p,i)=>mk(i,{t:'us',p,loc:h,q:n,m:'시술 '+n+'건'+(memo?' · '+memo:''),date}));
+    if(await addTxs(out)){$('r-m').value='';$('set-n').value=1;alert('시술 '+n+'건 · '+out.length+'개 제품을 사용으로 저장했어요.')}
+    return;
+  }
   const rows=[...document.querySelectorAll('#rows .rr')].map(r=>({p:r.querySelector('.rp').value,q:r.querySelector('.rq').value})).filter(r=>r.p&&r.q!=='');
   if(!h||!rows.length)return alert('병원과 품목·수량을 입력하세요.');
   const out=[];
   rows.forEach((r,i)=>{
     const q=Math.round(+r.q);if(isNaN(q)||q<0)return;
-    if(rk==='chk'){const cur=stock(h,r.p),d=q-cur;if(!d)return;out.push(mk(i,{t:d>0?'in':'us',p:r.p,loc:h,q:Math.abs(d),m:'재고 확인 '+cur+'→'+q+(memo?' · '+memo:''),auto:1,date}))}
+    if(rk==='chk'){const cur=stock(h,r.p),d=q-cur;if(!d)return;out.push(mk(i,{t:'fix',p:r.p,loc:h,q:d,m:'재고 확인 '+cur+'→'+q+(memo?' · '+memo:''),auto:1,date}))}
     else if(q>0)out.push(mk(i,{t:rk,p:r.p,loc:h,q,m:memo,date}));
   });
   if(!out.length)return alert('저장할 내용이 없어요. 수량을 확인하세요.');
@@ -358,7 +373,19 @@ $('u-m').onchange=renderUse;$('u-h').onchange=renderUse;
 seg('u-chips',b=>{uk=b.dataset.k;renderUse()});
 function renderHis(){
   const f=$('h-f').value;
-  $('hislist').innerHTML=T.filter(x=>!f||x.t===f).slice(0,100).map(x=>`<div class="card"><div class="item"><div class="name">${esc(nm(H,x.loc))} · ${esc(pl(x.p))}<div class="sub">${dstr(x.at)} · ${esc(x.by_name||'')}${x.m?' · '+esc(x.m):''}</div></div><span class="qty">${lab(x)}</span><button class="ghost sm" aria-label="기록 삭제" onclick="delTx(${x.id})">삭제</button></div></div>`).join('')||'<p class="sub">기록이 없어요.</p>';
+  $('hislist').innerHTML=T.filter(x=>!f||x.t===f).slice(0,100).map(x=>`<div class="card"><div class="item"><div class="name">${esc(nm(H,x.loc))} · ${esc(pl(x.p))}<div class="sub">${dstr(x.at)} · ${esc(x.by_name||'')}${x.m?' · '+esc(x.m):''}</div></div><span class="qty">${lab(x)}</span>${(x.t==='us'||x.t==='in')?`<button class="ghost sm" onclick="toFix(${x.id})">정정으로</button>`:''}<button class="ghost sm" aria-label="기록 삭제" onclick="delTx(${x.id})">삭제</button></div></div>`).join('')||'<p class="sub">기록이 없어요.</p>';
+}
+async function toFix(id){
+  const x=T.find(t=>t.id===id);if(!x)return;
+  if(!confirm(nm(H,x.loc)+' · '+pl(x.p)+'\n'+lab(x)+' 기록을 "정정"으로 바꿀까요?\n재고는 그대로, 사용량·입고량 통계에서만 빠져요.'))return;
+  const {error}=await sb.from('tx').update({t:'fix',q:sgn(x)}).eq('id',id);if(error)return alert(error.message);loadInv();
+}
+async function fixAuto(){
+  const L=T.filter(x=>x.auto&&(x.t==='us'||x.t==='in'));
+  if(!L.length)return alert('바꿀 "재고 확인" 기록이 없어요.');
+  if(!confirm('"재고 확인"으로 생긴 입고·사용 기록 '+L.length+'건을 모두 정정으로 바꿀까요?\n재고 숫자는 그대로예요.'))return;
+  for(const x of L){const {error}=await sb.from('tx').update({t:'fix',q:sgn(x)}).eq('id',x.id);if(error)return alert(error.message)}
+  loadInv();alert(L.length+'건을 정정으로 바꿨어요.');
 }
 async function delTx(id){
   const x=T.find(t=>t.id===id);if(!x)return;
