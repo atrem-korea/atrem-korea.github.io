@@ -291,7 +291,7 @@ async function addTxs(rows){
   if(error){alert(error.message);return false}
   loadInv();return true;
 }
-const mk=(i,o)=>({id:Date.now()*1000+i,by_name:me.name,at:(o.date||today())+'T03:00:00Z',m:'',auto:0,...o,date:undefined});
+const mk=(i,o)=>{const {date,...rest}=o;return {id:Date.now()*1000+i,by_name:me.name,at:(date||today())+'T03:00:00Z',m:'',auto:0,...rest}};
 /* 재고 수정: 사용 / 입고 / 정정 을 직접 고르고, 방금 입력은 취소할 수 있어요 */
 let ed=null;
 function editQty(h,p){
