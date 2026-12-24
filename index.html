@@ -86,7 +86,7 @@ a{color:var(--pri)}
 
 <div id="app" class="hide">
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-D (PFA · EP 구분)</div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-E (EP 병원 전체 품목)</div>
  <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
  <div class="wrap">
 
@@ -223,7 +223,7 @@ const sgn=x=>x.t==='us'?-x.q:x.q;
 const stock=(h,p)=>T.reduce((s,x)=>x.loc===h&&x.p===p?s+sgn(x):s,0);
 const lastDec=(h,p)=>{const x=T.find(x=>x.loc===h&&x.p===p);return x?sgn(x):0}; /* 가장 최근 기록의 증감 (이전 사이트와 같은 기준) */
 const KC={pfa:'bs',ep:'jc',ivl:'iv'},inK=p=>kind==='all'?(p?.cat==='bs'||p?.cat==='jc'):(!kind||p?.cat===KC[kind]);
-const has=(h,p)=>(h.items||[]).includes(p.id)||T.some(x=>x.loc===h.id&&x.p===p.id); /* 취급 목록에 없어도 기록이 있으면 보여줘요 */
+const has=(h,p)=>(h.items||[]).includes(p.id)||(h.ep&&p.cat==='jc'&&EPLIST.some(e=>e[1]===p.name))||T.some(x=>x.loc===h.id&&x.p===p.id); /* 취급 목록에 없어도 기록이 있으면 보여줘요 */
 const monthUse=h=>T.reduce((s,x)=>x.t==='us'&&x.loc===h&&x.at.startsWith(CUR)&&inK(P.find(y=>y.id===x.p))?s+x.q:s,0);
 const dstr=s=>new Date(s).toLocaleDateString('ko-KR');
 const lab=x=>({in:'입고 +',us:'사용 −',adj:'수정 '+(x.q>0?'+':''),fix:'정정 '+(x.q>0?'+':'')}[x.t])+x.q;
@@ -239,7 +239,7 @@ async function loadInv(){
 const EPLIST=[['FIX NOGAMI','F13445HV-120R'],['SNAKE','11556BI-100R'],['STEERABLE NOGAMI','13445HV-R'],['EP SNAKE 20극','201106BI'],['EP SNAKE 20극','20226BI'],['EP SNAKE 20극','20286BI-RACS'],['EP LUMEN','F11556CSL-95HT'],['EP BEEAT','S208282B-SAOCM'],['STEERABLE 10극이하','5555HIS-120R'],['STEERABLE 10극이하','5555M-120R'],['FIX 10극이하','F10444HV-120'],['FIX 10극이하','F5555RV-120R'],['FIX 10극이하','F8552'],['EP CABLE','3005-20'],['EP CABLE','3010-20'],['EP CABLE','3014-20'],['EP CABLE','3020-20S']];
 let seeding=false;
 async function seedEP(){
-  if(seeding||P.some(x=>String(x.id).startsWith('jc1031-')))return;
+  if(seeding)return; /* 페이지를 열 때 한 번, 빠진 병원을 채워요 */
   const hs=H.filter(h=>h.ep);if(!hs.length)return;
   seeding=true;
   const nz=t=>String(t||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
@@ -257,7 +257,6 @@ async function seedEP(){
     changed=true;({error}=await sb.from('hospitals').update({items}).eq('id',h.id));
   }
   if(error){alert('EP 품목 등록 실패: '+error.message);return}
-  seeding=false;
   if(changed)await loadInv();
 }
 function renderAll(){renderStock();fillSel();renderUse();renderHis();renderSet()}
