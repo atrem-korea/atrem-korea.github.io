@@ -83,8 +83,8 @@ a{color:var(--pri)}
 
 <div id="app" class="hide">
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-A (서류함 추가)</div>
- <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button><button data-t="doc">서류함</button></div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1216-C (전체 탭 · 최근 변동)</div>
+ <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
  <div class="wrap">
 
   <section id="t-stock">
@@ -151,13 +151,6 @@ a{color:var(--pri)}
     <div class="card"><div class="row"><input id="e-mon" type="month" style="margin:0"></div><div class="row" style="margin-top:8px"><button class="ghost" id="e-xl">엑셀만</button><button id="e-zip">엑셀 + 영수증 원본 ZIP</button></div><div id="e-st" class="sub" style="margin-top:6px"></div><div id="sumcat" class="sub" style="margin-top:8px"></div></div>
     <div id="explist"></div>
   </section>
-
-  <section id="t-doc" class="hide">
-    <div class="chips" id="d-chips"><button data-k="ivl" class="on">IVL</button><button data-k="ep">EP 카테터</button><button data-k="pfa">PFA</button><button data-k="etc">기타</button></div>
-    <div class="card"><h2>서류 올리기</h2><div class="sub" style="margin-bottom:8px">위에서 고른 분류에 저장돼요. 파일 이름이 목록에 그대로 보여요.</div>
-      <input id="d-f" type="file" multiple><button id="d-add" style="width:100%">올리기</button></div>
-    <div class="card"><h2>서류 목록</h2><div id="d-list"></div></div>
-  </section>
  </div>
 </div>
 
@@ -201,7 +194,7 @@ async function start(i){
   me={i,name:USERS[i]};
   $('login').classList.add('hide');$('app').classList.remove('hide');
   $('hello').textContent=me.name+'님';
-  await Promise.all([loadInv(),loadExp(),loadSched(),loadDocs()]);
+  await Promise.all([loadInv(),loadExp(),loadSched()]);
 }
 $('go').onclick=login;$('pw').onkeydown=e=>{if(e.key==='Enter')login()};
 $('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
@@ -215,7 +208,7 @@ if(sb){
 
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  ['stock','rec','use','his','set','exp','doc'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+  ['stock','rec','use','his','set','exp'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
   scrollTo(0,0);
 });
 function seg(id,fn){document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));fn(b)})}
@@ -551,40 +544,6 @@ async function exportExp(withPhotos){
   }catch(err){st.textContent='';alert(err.message||err)}
   finally{bs.forEach(b=>b.disabled=false)}
 }
-/* 서류함: Supabase Storage 'docs' 버킷 (저장 이름에는 한글을 못 써서 파일 이름을 변환해 저장) */
-let dk='ivl',docs=[];
-const enc=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const dec=s=>{try{return new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))}catch(e){return s}};
-async function loadDocs(){
-  const k=dk;$('d-list').innerHTML='<p class="sub">불러오는 중…</p>';
-  const {data,error}=await sb.storage.from('docs').list(k,{limit:1000,sortBy:{column:'created_at',order:'desc'}});
-  if(k!==dk)return;
-  if(error){$('d-list').innerHTML='<p class="sub" style="color:var(--red)">서류를 불러오지 못했어요: '+esc(error.message)+'</p>';return}
-  docs=data.filter(f=>f.id).map(f=>{const m=f.name.match(/^\d+~([A-Za-z0-9_-]+)/);return {path:k+'/'+f.name,name:m?dec(m[1]):f.name,at:f.created_at,size:f.metadata?.size||0}});
-  $('d-list').innerHTML=docs.map((d,i)=>`<div class="item"><div class="name" style="overflow-wrap:anywhere">${esc(d.name)}<div class="sub">${dstr(d.at)} · ${(d.size/1048576).toFixed(1)}MB</div></div><button class="sm" onclick="getDoc(${i})">다운로드</button><button class="ghost sm" onclick="delDoc(${i})">삭제</button></div>`).join('')||'<p class="sub">아직 올린 서류가 없어요.</p>';
-}
-async function getDoc(i){
-  const d=docs[i],{data,error}=await sb.storage.from('docs').createSignedUrl(d.path,300,{download:d.name});
-  if(error)return alert(error.message);location.href=data.signedUrl;
-}
-async function delDoc(i){
-  const d=docs[i];if(!confirm(d.name+'\n이 서류를 삭제할까요?'))return;
-  const {error}=await sb.storage.from('docs').remove([d.path]);if(error)return alert(error.message);loadDocs();
-}
-$('d-add').onclick=async()=>{
-  const files=[...$('d-f').files],btn=$('d-add'),k=dk;
-  if(!files.length)return alert('올릴 파일을 먼저 골라 주세요.');
-  btn.disabled=true;
-  for(let i=0;i<files.length;i++){
-    const f=files[i],ext=((f.name.match(/\.(\w+)$/)||[])[1]||'bin').toLowerCase();
-    btn.textContent='올리는 중… '+(i+1)+'/'+files.length;
-    const {error}=await sb.storage.from('docs').upload(k+'/'+Date.now()+'~'+enc(f.name)+'.'+ext,f,{contentType:f.type||undefined});
-    if(error){alert(f.name+' 업로드 실패: '+error.message);break}
-  }
-  btn.disabled=false;btn.textContent='올리기';$('d-f').value='';loadDocs();
-};
-seg('d-chips',b=>{dk=b.dataset.k;loadDocs()});
-
 $('e-xl').onclick=()=>exportExp(false);$('e-zip').onclick=()=>exportExp(true);
 </script>
 </body>
