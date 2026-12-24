@@ -86,13 +86,13 @@ a{color:var(--pri)}
 
 <div id="app" class="hide">
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-B (EP 품목 · 바로 입력)</div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-C (PFA · EP 탭 분리)</div>
  <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
  <div class="wrap">
 
   <section id="t-stock">
     <div class="card"><input id="q" placeholder="제품명 검색">
-      <div class="chips" id="chips"><button data-k="all" class="on">전체</button><button data-k="pfa">PFA</button><button data-k="ep">EP</button><button data-k="ivl">IVL</button></div>
+      <div class="chips" id="chips"><button data-k="pfa" class="on">PFA</button><button data-k="ep">EP</button><button data-k="ivl">IVL</button></div>
       <select id="hsel" style="margin:0"></select></div>
     <div class="sub" style="margin:0 2px 10px">재고 숫자나 연필을 누르면 바로 고칠 수 있어요 · 고친 내용은 기록 탭 '수정'에 이름과 함께 남아요</div>
     <div id="stocklist"><p class="sub">불러오는 중…</p></div>
@@ -176,7 +176,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>Number(n).toLocaleString('ko-KR')+'원';
 const today=()=>new Date().toISOString().slice(0,10), CUR=today().slice(0,7);
-let me=null,H=[],P=[],T=[],exps=[],kind='all',uk='pfa',hosp='',rk='in',rc='pfa',S=null,sEdit=null;
+let me=null,H=[],P=[],T=[],exps=[],kind='pfa',uk='pfa',hosp='',rk='in',rc='pfa',S=null,sEdit=null;
 const DAYS=['월','화','수','목','금','토'],SOPT=['','오전','오후','오전·오후','풀타임'];
 
 USERS.forEach((n,i)=>$('who').add(new Option(n,i)));
@@ -267,6 +267,7 @@ function renderStock(){
   $('hsel').innerHTML='<option value="">병원 전체 ('+hs.length+'곳)</option>'+hs.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');$('hsel').value=v;
   const html=hs.filter(h=>!v||h.id===v).map(h=>{
     const ps=P.filter(p=>inK(p)&&has(h,p)&&(!q||pl(p.id).toLowerCase().includes(q)));
+    if(kind==='ep'){const o=p=>{const i=EPLIST.findIndex(e=>e[1]===p.name);return i<0?99:i};ps.sort((a,b)=>o(a)-o(b))}
     if(q&&!ps.length)return '';
     const tot=P.filter(p=>inK(p)&&has(h,p)).reduce((s,p)=>s+stock(h.id,p.id),0);
     const rows=ps.map(p=>{const n=stock(h.id,p.id),d=lastDec(h.id,p.id);
