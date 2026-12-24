@@ -43,6 +43,9 @@ button.sm{padding:5px 10px}
 .cur{background:none;color:var(--ink);padding:0;font-size:17px;font-weight:700;text-align:right}
 .cur.z{color:var(--sub);font-weight:500}.cur.neg{color:var(--red)}
 .qin{width:100%;min-width:0;margin:0;padding:7px 4px;text-align:right;font-size:16px;font-weight:700}.qin.neg{color:var(--red)}
+.grp{border-top:1px solid var(--line)}.grp summary{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;font-weight:700;cursor:pointer;list-style:none}
+.grp summary::-webkit-details-marker{display:none}.grp summary::before{content:'▸';margin-right:8px;color:var(--sub)}.grp[open] summary::before{content:'▾'}
+.grp summary b{flex:1}.grp summary em{font-style:normal;font-weight:500;font-size:13px;color:var(--sub)}.grp .trow:not(.h)>span:first-child{padding-left:20px}
 .us.up{color:#16a34a}
 .us{color:var(--red);font-weight:600;text-align:right;font-size:14px}
 .pen{background:none;color:var(--sub);padding:2px;display:flex;justify-content:center}
@@ -86,7 +89,7 @@ a{color:var(--pri)}
 
 <div id="app" class="hide">
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-E (EP 병원 전체 품목)</div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-F (EP 품명별 접기)</div>
  <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
  <div class="wrap">
 
@@ -260,6 +263,7 @@ async function seedEP(){
   if(changed)await loadInv();
 }
 function renderAll(){renderStock();fillSel();renderUse();renderHis();renderSet()}
+const opened=new Set();
 function renderStock(){
   const q=$('q').value.trim().toLowerCase(),hs=H.filter(h=>kind==='all'?(h.pfa||h.ep):(!kind||h[kind]));
   const v=hosp&&hs.some(h=>h.id===hosp)?hosp:'';hosp=v;
@@ -269,8 +273,13 @@ function renderStock(){
     if(kind==='ep'){const o=p=>{const i=EPLIST.findIndex(e=>e[1]===p.name);return i<0?99:i};ps.sort((a,b)=>o(a)-o(b))}
     if(q&&!ps.length)return '';
     const tot=P.filter(p=>inK(p)&&has(h,p)).reduce((s,p)=>s+stock(h.id,p.id),0);
-    const rows=ps.map(p=>{const n=stock(h.id,p.id),d=lastDec(h.id,p.id);
-      return `<div class="trow"><span>${esc(pl(p.id))}</span>${p.cat==='jc'?`<input class="qin ${n<0?'neg':''}" type="number" inputmode="numeric" min="0" value="${n}" aria-label="${esc(h.name+' '+pl(p.id))} 재고" onfocus="this.select()" onchange="quickQty('${h.id}','${p.id}',this.value)">`:`<button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button>`}<span class="us ${d>0?'up':''}">${d?(d>0?'+'+d:'−'+(-d)):''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`}).join('');
+    const row=p=>{const n=stock(h.id,p.id),d=lastDec(h.id,p.id);
+      return `<div class="trow"><span>${esc(p.cat==='jc'?p.name:pl(p.id))}</span>${p.cat==='jc'?`<input class="qin ${n<0?'neg':''}" type="number" inputmode="numeric" min="0" value="${n}" aria-label="${esc(h.name+' '+pl(p.id))} 재고" onfocus="this.select()" onchange="quickQty('${h.id}','${p.id}',this.value)">`:`<button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button>`}<span class="us ${d>0?'up':''}">${d?(d>0?'+'+d:'−'+(-d)):''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`};
+    let rows;
+    if(kind==='ep'){ /* EP는 품명별로 접어서 보여줘요 */
+      const g=new Map();ps.forEach(p=>{const k=(EPLIST.find(e=>e[1]===p.name)||[])[0]||p.grp||'기타';g.has(k)||g.set(k,[]);g.get(k).push(p)});
+      rows=[...g].map(([k,a])=>{const key=h.id+'|'+k;return `<details class="grp" data-k="${esc(key)}" ${q||opened.has(key)?'open':''} ontoggle="this.open?opened.add(this.dataset.k):opened.delete(this.dataset.k)"><summary><b>${esc(k)}</b><em>${a.length}종 · 재고 ${a.reduce((s,p)=>s+stock(h.id,p.id),0)}</em></summary>${a.map(row).join('')}</details>`}).join('');
+    }else rows=ps.map(row).join('');
     return `<div class="card"><div class="hh"><h2>${esc(h.name)} <span class="bd ${kind}">${String(kind).toUpperCase()}</span></h2><span class="pill">재고 ${tot} · 이번 달 사용 ${monthUse(h.id)}</span></div>
       <div class="trow h"><span>제품</span><span class="r">현재고</span><span class="r">최근 변동</span><span></span></div>${rows||'<div class="sub">취급 제품이 없어요. 설정에서 추가하세요.</div>'}</div>`}).join('');
   /* 전체를 골라도 PFA와 EP는 섞지 않고 구역을 나눠요 */
