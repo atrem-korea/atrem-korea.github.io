@@ -92,7 +92,7 @@ a{color:var(--pri)}
 <div id="app" class="hide">
  <div style="text-align:center;padding:10px 12px 0"><img class="logo" src="logo.png?v=1" alt="ATREM Cardio &amp; Sleep Therapeutics"></div>
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-G (상단 로고)</div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-H (EP 병원 엑셀 순서)</div>
  <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
  <div class="wrap">
 
@@ -238,12 +238,15 @@ async function loadInv(){
   const r=await Promise.all([sb.from('hospitals').select('*').order('sort'),sb.from('products').select('*').order('sort'),sb.from('tx').select('*').order('at',{ascending:false}).order('id',{ascending:false}).range(0,4999)]);
   const e=r.find(x=>x.error)?.error;
   if(e){$('stocklist').innerHTML='<p style="color:var(--red)">재고를 불러오지 못했어요: '+esc(e.message)+'</p>';return}
-  H=r[0].data;P=r[1].data;T=r[2].data;renderAll();
+  H=r[0].data;P=r[1].data;T=r[2].data;H.forEach(h=>{if(epNo(h)<99)h.ep=1});renderAll();
   await seedEP();
 }
 /* EP 카테터 품목(10월말 재고수량 엑셀의 품명·규격)을 한 번만 등록하고, EP 병원의 취급 제품에 넣어요. 재고 숫자는 건드리지 않아요. */
 const EPLIST=[['FIX NOGAMI','F13445HV-120R'],['SNAKE','11556BI-100R'],['STEERABLE NOGAMI','13445HV-R'],['EP SNAKE 20극','201106BI'],['EP SNAKE 20극','20226BI'],['EP SNAKE 20극','20286BI-RACS'],['EP LUMEN','F11556CSL-95HT'],['EP BEEAT','S208282B-SAOCM'],['STEERABLE 10극이하','5555HIS-120R'],['STEERABLE 10극이하','5555M-120R'],['FIX 10극이하','F10444HV-120'],['FIX 10극이하','F5555RV-120R'],['FIX 10극이하','F8552'],['EP CABLE','3005-20'],['EP CABLE','3010-20'],['EP CABLE','3014-20'],['EP CABLE','3020-20S']];
 let seeding=false;
+/* 10월말 재고수량 엑셀의 EP 병원 (이 순서대로 보여줘요) */
+const EPHOS=['대전성모','천안순천향','충남대','세종충남대','대전을지대','충북대','건양대','천안충무','대전선','유성선','천안단국대'];
+const epNo=h=>{const i=EPHOS.indexOf(String(h.name).replace(/\s/g,''));return i<0?99:i};
 async function seedEP(){
   if(seeding)return; /* 페이지를 열 때 한 번, 빠진 병원을 채워요 */
   const hs=H.filter(h=>h.ep);if(!hs.length)return;
@@ -271,7 +274,7 @@ function renderStock(){
   const q=$('q').value.trim().toLowerCase(),hs=H.filter(h=>kind==='all'?(h.pfa||h.ep):(!kind||h[kind]));
   const v=hosp&&hs.some(h=>h.id===hosp)?hosp:'';hosp=v;
   $('hsel').innerHTML='<option value="">병원 전체 ('+hs.length+'곳)</option>'+hs.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');$('hsel').value=v;
-  const sect=()=>hs.filter(h=>(!v||h.id===v)&&(!kind||h[kind])).map(h=>{
+  const sect=()=>hs.filter(h=>(!v||h.id===v)&&(!kind||h[kind])).sort((a,b)=>kind==='ep'?epNo(a)-epNo(b):0).map(h=>{
     const ps=P.filter(p=>inK(p)&&has(h,p)&&(!q||pl(p.id).toLowerCase().includes(q)));
     if(kind==='ep'){const o=p=>{const i=EPLIST.findIndex(e=>e[1]===p.name);return i<0?99:i};ps.sort((a,b)=>o(a)-o(b))}
     if(q&&!ps.length)return '';
