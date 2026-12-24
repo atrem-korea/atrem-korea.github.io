@@ -40,6 +40,7 @@ button.sm{padding:5px 10px}
 .trow .r{text-align:right}
 .cur{background:none;color:var(--ink);padding:0;font-size:17px;font-weight:700;text-align:right}
 .cur.z{color:var(--sub);font-weight:500}.cur.neg{color:var(--red)}
+.qin{width:100%;min-width:0;margin:0;padding:7px 4px;text-align:right;font-size:16px;font-weight:700}.qin.neg{color:var(--red)}
 .us.up{color:#16a34a}
 .us{color:var(--red);font-weight:600;text-align:right;font-size:14px}
 .pen{background:none;color:var(--sub);padding:2px;display:flex;justify-content:center}
@@ -83,7 +84,7 @@ a{color:var(--pri)}
 
 <div id="app" class="hide">
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1216-C (전체 탭 · 최근 변동)</div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-B (EP 품목 · 바로 입력)</div>
  <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
  <div class="wrap">
 
@@ -230,6 +231,32 @@ async function loadInv(){
   const e=r.find(x=>x.error)?.error;
   if(e){$('stocklist').innerHTML='<p style="color:var(--red)">재고를 불러오지 못했어요: '+esc(e.message)+'</p>';return}
   H=r[0].data;P=r[1].data;T=r[2].data;renderAll();
+  await seedEP();
+}
+/* EP 카테터 품목(10월말 재고수량 엑셀의 품명·규격)을 한 번만 등록하고, EP 병원의 취급 제품에 넣어요. 재고 숫자는 건드리지 않아요. */
+const EPLIST=[['FIX NOGAMI','F13445HV-120R'],['SNAKE','11556BI-100R'],['STEERABLE NOGAMI','13445HV-R'],['EP SNAKE 20극','201106BI'],['EP SNAKE 20극','20226BI'],['EP SNAKE 20극','20286BI-RACS'],['EP LUMEN','F11556CSL-95HT'],['EP BEEAT','S208282B-SAOCM'],['STEERABLE 10극이하','5555HIS-120R'],['STEERABLE 10극이하','5555M-120R'],['FIX 10극이하','F10444HV-120'],['FIX 10극이하','F5555RV-120R'],['FIX 10극이하','F8552'],['EP CABLE','3005-20'],['EP CABLE','3010-20'],['EP CABLE','3014-20'],['EP CABLE','3020-20S']];
+let seeding=false;
+async function seedEP(){
+  if(seeding||P.some(x=>String(x.id).startsWith('jc1031-')))return;
+  const hs=H.filter(h=>h.ep);if(!hs.length)return;
+  seeding=true;
+  const nz=t=>String(t||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+  const add=[],ids=EPLIST.map(([grp,name],i)=>{
+    const old=P.find(x=>x.cat==='jc'&&(nz(x.name).includes(nz(name))||nz(x.grp).includes(nz(name))));
+    if(old)return old.id;
+    const id='jc1031-'+(i+1);add.push({id,name,cat:'jc',grp,sort:P.length+i});return id;
+  });
+  let error=null,changed=add.length>0;
+  if(add.length)({error}=await sb.from('products').upsert(add));
+  for(const h of hs){
+    if(error)break;
+    const items=[...new Set([...(h.items||[]),...ids])];
+    if(items.length===(h.items||[]).length)continue;
+    changed=true;({error}=await sb.from('hospitals').update({items}).eq('id',h.id));
+  }
+  if(error){alert('EP 품목 등록 실패: '+error.message);return}
+  seeding=false;
+  if(changed)await loadInv();
 }
 function renderAll(){renderStock();fillSel();renderUse();renderHis();renderSet()}
 function renderStock(){
@@ -241,7 +268,7 @@ function renderStock(){
     if(q&&!ps.length)return '';
     const tot=P.filter(p=>inK(p)&&has(h,p)).reduce((s,p)=>s+stock(h.id,p.id),0);
     const rows=ps.map(p=>{const n=stock(h.id,p.id),d=lastDec(h.id,p.id);
-      return `<div class="trow"><span>${esc(pl(p.id))}</span><button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button><span class="us ${d>0?'up':''}">${d?(d>0?'+'+d:'−'+(-d)):''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`}).join('');
+      return `<div class="trow"><span>${esc(pl(p.id))}</span>${p.cat==='jc'?`<input class="qin ${n<0?'neg':''}" type="number" inputmode="numeric" min="0" value="${n}" aria-label="${esc(h.name+' '+pl(p.id))} 재고" onfocus="this.select()" onchange="quickQty('${h.id}','${p.id}',this.value)">`:`<button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button>`}<span class="us ${d>0?'up':''}">${d?(d>0?'+'+d:'−'+(-d)):''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`}).join('');
     return `<div class="card"><div class="hh"><h2>${esc(h.name)} ${h.pfa?'<span class="bd pfa">PFA</span>':''}${h.ep?'<span class="bd ep">EP</span>':''}${h.ivl?'<span class="bd ivl">IVL</span>':''}</h2><span class="pill">재고 ${tot} · 이번 달 사용 ${monthUse(h.id)}</span></div>
       <div class="trow h"><span>제품</span><span class="r">현재고</span><span class="r">최근 변동</span><span></span></div>${rows||'<div class="sub">취급 제품이 없어요. 설정에서 추가하세요.</div>'}</div>`}).join('');
   $('stocklist').innerHTML=html||'<p class="sub">표시할 병원이 없어요. 설정에서 백업을 가져오거나 병원을 추가하세요.</p>';
@@ -307,7 +334,17 @@ function editQty(h,p){
   $('md-n').value=ed.cur;mdOpts();$('mdl').classList.remove('hide');
   setTimeout(()=>{$('md-n').focus();$('md-n').select()},50);
 }
-function mdClose(){$('mdl').classList.add('hide');ed=null}
+function mdClose(){$('mdl').classList.add('hide');ed=null;renderStock()}
+/* 첫 화면 입력칸: 숫자를 바꾸면 사용·입고·정정만 고르면 돼요 */
+function quickQty(h,p,v){
+  const cur=stock(h,p);v=String(v).trim();
+  if(v===''||isNaN(v)||+v<0||Math.round(+v)===cur)return renderStock();
+  document.activeElement?.blur?.();
+  if(ed)return;
+  ed={h,p,cur};
+  $('md-t').textContent=nm(H,h)+' · '+pl(p);$('md-s').textContent='재고 '+cur+'개 → '+Math.round(+v)+'개';
+  $('md-n').value=Math.round(+v);mdOpts();$('mdl').classList.remove('hide');
+}
 function mdOpts(){
   const box=$('md-o'),s=$('md-n').value.trim();box.innerHTML='';
   if(!ed||s===''||isNaN(s))return;
