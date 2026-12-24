@@ -75,10 +75,12 @@ table.sch{border-collapse:collapse;width:100%;min-width:560px;font-size:13px}
 @media(prefers-color-scheme:dark){.sch td.am{background:#3a3115;color:#f3cf6b}.sch td.pm{background:#1a2c47;color:#8db8ff}.sch td.al{background:#12332a;color:#6fd8ad}.sch td.fu{background:#2c2142;color:#c3a4f5}.bd.ivl{background:#12332a;color:#6fd8ad}}
 a{color:var(--pri)}
 #login{max-width:360px;margin:15vh auto;padding:16px}
+.logo{display:block;width:150px;max-width:60%;height:auto;margin:0 auto;padding:6px 10px;background:#fff;border-radius:12px}
 </style>
 </head>
 <body>
 <div id="login">
+  <img class="logo" src="logo.png?v=1" alt="ATREM 로고">
   <h1 style="font-size:22px">아트렘 재고관리</h1>
   <p class="sub">이름을 고르고 비밀번호를 입력하세요.</p>
   <select id="who"></select>
@@ -88,8 +90,9 @@ a{color:var(--pri)}
 </div>
 
 <div id="app" class="hide">
+ <div style="text-align:center;padding:10px 12px 0"><img class="logo" src="logo.png?v=1" alt="ATREM Cardio &amp; Sleep Therapeutics"></div>
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-F (EP 품명별 접기)</div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-G (상단 로고)</div>
  <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
  <div class="wrap">
 
