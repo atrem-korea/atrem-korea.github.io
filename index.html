@@ -92,7 +92,7 @@ a{color:var(--pri)}
 <div id="app" class="hide">
  <div style="text-align:center;padding:10px 12px 0"><img class="logo" src="logo.png?v=1" alt="ATREM Cardio &amp; Sleep Therapeutics"></div>
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1224-I (EP에서 PFA 전용 병원 제외)</div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1228-A (영수증별 지출 입력)</div>
  <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
  <div class="wrap">
 
@@ -154,8 +154,10 @@ a{color:var(--pri)}
   <section id="t-exp" class="hide">
     <div class="card"><div class="sub" id="mlabel"></div><div style="font-size:26px;font-weight:700" id="mtotal"></div><div class="sub">내 이번 달 지출</div></div>
     <div class="card"><h2>지출 입력</h2>
-      <div class="row"><input id="e-d" type="date"><select id="e-s"></select></div>
-      <input id="e-a" type="number" inputmode="numeric" placeholder="금액(원)"><input id="e-m" placeholder="메모 (예: 대전 출장 점심)"><input id="e-f" type="file" accept="image/*" multiple><div id="e-fc" class="sub"></div><div id="e-fl"></div>
+      <input id="e-f" type="file" accept="image/*" multiple><div id="e-fc" class="sub" style="margin-bottom:8px"></div>
+      <label id="e-onew" class="hide" style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:14px"><input id="e-one" type="checkbox" style="width:auto;margin:0">한 영수증을 나눠 찍었어요 (한 건으로 저장)</label>
+      <div id="e-single"><div class="row"><input id="e-d" type="date"><select id="e-s"></select></div>
+      <input id="e-a" type="number" inputmode="numeric" placeholder="금액(원)"><input id="e-m" placeholder="메모 (예: 대전 출장 점심)"></div><div id="e-fl"></div>
       <button id="e-add" style="width:100%">저장</button></div>
     <div class="card"><div class="row"><input id="e-mon" type="month" style="margin:0"></div><div class="row" style="margin-top:8px"><button class="ghost" id="e-xl">엑셀만</button><button id="e-zip">엑셀 + 영수증 원본 ZIP</button></div><div id="e-st" class="sub" style="margin-top:6px"></div><div id="sumcat" class="sub" style="margin-top:8px"></div></div>
     <div id="explist"></div>
@@ -512,34 +514,88 @@ $('e-mon').onchange=renderExp;
 /* 영수증 사진: 여러 장 선택·추가 가능 (원본 그대로 저장) */
 let pend=[];
 const rcList=e=>e.receipt_path?String(e.receipt_path).split('|').filter(Boolean):[];
+/* 사진이 있으면 영수증마다 입력 카드 (한 건으로 묶기를 켜면 입력칸 하나) */
+const perCard=()=>pend.length>0&&!$('e-one').checked;
 function renderPend(){
-  $('e-fl').innerHTML=pend.map((f,i)=>`<div class="item"><div class="name">${esc(f.name)}<div class="sub">${(f.size/1048576).toFixed(1)}MB</div></div><button class="ghost sm" onclick="pend.splice(${i},1);renderPend()">빼기</button></div>`).join('');
+  const cards=perCard();
+  $('e-single').classList.toggle('hide',cards);
+  $('e-onew').classList.toggle('hide',pend.length<2);
   $('e-fc').textContent=pend.length?'사진 '+pend.length+'장 선택됨 · 더 올리려면 다시 눌러 추가하세요':'';
+  $('e-fl').innerHTML=pend.map((x,i)=>{
+    const head=`<div class="row" style="margin-bottom:8px"><a class="fit" href="${x.url}" target="_blank"><img src="${x.url}" alt="영수증 ${i+1}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;display:block"></a><div style="min-width:0"><b>영수증 ${i+1}</b><div class="sub">${esc(x.f.name)}</div></div><button class="ghost sm fit" onclick="dropPend(${i})">빼기</button></div>`;
+    if(!cards)return `<div style="border-top:1px solid var(--line);padding-top:10px">${head}</div>`;
+    return `<div style="border-top:1px solid var(--line);padding-top:10px">${head}
+      <div class="row"><input type="date" value="${esc(x.d)}" oninput="pend[${i}].d=this.value"><select onchange="pend[${i}].s=this.value">${Object.keys(SUBS).map(k=>`<option value="${k}"${k===x.s?' selected':''}>${k} (${SUBS[k]})</option>`).join('')}</select></div>
+      <input type="number" inputmode="numeric" placeholder="금액(원)" value="${esc(x.a)}" oninput="pend[${i}].a=this.value;saveLabel()"><input placeholder="메모 (예: 대전 출장 점심)" value="${esc(x.m)}" oninput="pend[${i}].m=this.value"></div>`;
+  }).join('');
+  saveLabel();
 }
-$('e-f').onchange=e=>{pend.push(...e.target.files);e.target.value='';renderPend()};
-$('e-add').onclick=async()=>{
-  const amount=+$('e-a').value,btn=$('e-add');
-  if(!amount||!$('e-d').value)return alert('날짜와 금액을 입력하세요.');
-  btn.disabled=true;btn.textContent='저장 중...';
-  const up=[];
+function saveLabel(){
+  const n=perCard()?pend.length:0;
+  const sum=pend.reduce((t,x)=>t+(+x.a||0),0);
+  $('e-add').textContent=n>1?n+'건 전체 저장'+(sum?' ('+won(sum)+')':''):'저장';
+}
+/* 입력칸 하나 ↔ 카드 전환 때 적어둔 내용을 옮김 */
+function toSingle(x){if(!x)return;$('e-d').value=x.d;$('e-s').value=x.s;$('e-a').value=x.a;$('e-m').value=x.m}
+function toCard(x){if(!x)return;x.d=$('e-d').value;x.s=$('e-s').value;x.a=$('e-a').value;x.m=$('e-m').value;$('e-a').value='';$('e-m').value=''}
+function dropPend(i){
+  const [x]=pend.splice(i,1);URL.revokeObjectURL(x.url);
+  if(!pend.length){if(!$('e-one').checked)toSingle(x);$('e-one').checked=false}
+  else if(pend.length===1&&$('e-one').checked){$('e-one').checked=false;toCard(pend[0])}
+  renderPend();
+}
+$('e-one').onchange=()=>{if($('e-one').checked)toSingle(pend[0]);else toCard(pend[0]);renderPend()};
+$('e-f').onchange=e=>{
+  const first=!pend.length;
+  for(const f of e.target.files)pend.push({f,url:URL.createObjectURL(f),d:$('e-d').value,s:$('e-s').value,a:'',m:''});
+  if(first&&pend.length)toCard(pend[0]);
+  e.target.value='';renderPend();
+};
+/* 한 건 저장: 사진 업로드 후 내역 등록, 실패하면 올린 사진은 지움 */
+async function saveOne(uid,files,v){
+  const up=[],base=Date.now();
   try{
-    const {data:{user}}=await sb.auth.getUser();
-    const base=Date.now();
-    for(let i=0;i<pend.length;i++){
-      const f=pend[i],ext=(f.name.match(/\.(\w+)$/)||[0,'jpg'])[1].toLowerCase();
-      const path=user.id+'/'+base+'_'+(i+1)+'.'+ext;
+    for(let i=0;i<files.length;i++){
+      const f=files[i],ext=(f.name.match(/\.(\w+)$/)||[0,'jpg'])[1].toLowerCase();
+      const path=uid+'/'+base+'_'+(i+1)+'.'+ext;
       const {error}=await sb.storage.from('receipts').upload(path,f,{contentType:f.type||undefined});
-      if(error)throw new Error('사진 '+(i+1)+'번 업로드 실패: '+error.message);
+      if(error)throw new Error('사진 업로드 실패: '+error.message);
       up.push(path);
     }
-    const sub=$('e-s').value;
-    const {error}=await sb.from('expenses').insert({user_name:me.name,spent_on:$('e-d').value,category:SUBS[sub],subcategory:sub,amount,memo:$('e-m').value.trim()||null,receipt_path:up.length?up.join('|'):null});
+    const {error}=await sb.from('expenses').insert({user_name:me.name,spent_on:v.d,category:SUBS[v.s],subcategory:v.s,amount:+v.a,memo:v.m.trim()||null,receipt_path:up.length?up.join('|'):null});
     if(error)throw error;
-    ['e-a','e-m'].forEach(k=>$(k).value='');pend=[];renderPend();loadExp();
   }catch(err){
     if(up.length)await sb.storage.from('receipts').remove(up);
-    alert(err.message||err);
-  }finally{btn.disabled=false;btn.textContent='저장'}
+    throw err;
+  }
+}
+$('e-add').onclick=async()=>{
+  const btn=$('e-add'),cards=perCard();
+  const single={d:$('e-d').value,s:$('e-s').value,a:$('e-a').value,m:$('e-m').value};
+  if(cards){
+    const bad=pend.findIndex(x=>!x.d||!+x.a);
+    if(bad>=0)return alert('영수증 '+(bad+1)+'의 날짜와 금액을 입력하세요.');
+  }else if(!+single.a||!single.d)return alert('날짜와 금액을 입력하세요.');
+  const lock=on=>{btn.disabled=on;$('e-f').disabled=on;['e-single','e-fl','e-onew'].forEach(k=>{$(k).style.pointerEvents=on?'none':'';$(k).style.opacity=on?.6:''})};
+  lock(true);
+  let done=0;const total=cards?pend.length:1;
+  try{
+    const {data:{user}}=await sb.auth.getUser();
+    if(cards){
+      while(pend.length){
+        btn.textContent='저장 중... '+(done+1)+'/'+total;
+        await saveOne(user.id,[pend[0].f],pend[0]);
+        URL.revokeObjectURL(pend.shift().url);done++;renderPend();
+      }
+    }else{
+      btn.textContent='저장 중...';
+      await saveOne(user.id,pend.map(x=>x.f),single);
+      pend.forEach(x=>URL.revokeObjectURL(x.url));pend=[];$('e-one').checked=false;
+    }
+    $('e-a').value='';$('e-m').value='';
+  }catch(err){
+    alert((done?done+'건은 저장됐고, 남은 '+pend.length+'건은 저장하지 못했어요.\n':'')+(err.message||err));
+  }finally{lock(false);renderPend();loadExp()}
 };
 async function showRc(p){const {data}=await sb.storage.from('receipts').createSignedUrl(p,300);if(data)window.open(data.signedUrl,'_blank')}
 async function delExp(id){
