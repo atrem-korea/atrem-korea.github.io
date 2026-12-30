@@ -307,7 +307,7 @@ function renderStock(){
       return `<div class="trow"><span>${esc(p.cat==='jc'&&!all?p.name:pl(p.id))}</span>${p.cat==='jc'?`<input class="qin ${n<0?'neg':''}" type="number" inputmode="numeric" min="0" value="${n}" aria-label="${esc(h.name+' '+pl(p.id))} 재고" onfocus="this.select()" onchange="quickQty('${h.id}','${p.id}',this.value)">`:`<button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button>`}<span class="us ${d>0?'up':''}">${d?(d>0?'+'+d:'−'+(-d)):''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`};
     let rows;
     if(kind==='ep'){ /* EP는 품명별로 접어서 보여줘요 */
-      const g=new Map();ps.forEach(p=>{const k=(g0=>g0==='EP SNAKE 20극'?g0+' · '+p.name:g0)((EPLIST.find(e=>e[1]===p.name)||[])[0]||p.grp||'기타');g.has(k)||g.set(k,[]);g.get(k).push(p)});
+      const g=new Map();ps.forEach(p=>{const k=(EPLIST.find(e=>e[1]===p.name)||[])[0]||p.grp||'기타';g.has(k)||g.set(k,[]);g.get(k).push(p)});
       rows=[...g].map(([k,a])=>{const key=h.id+'|'+k;return `<details class="grp" data-k="${esc(key)}" ${q||opened.has(key)?'open':''} ontoggle="this.open?opened.add(this.dataset.k):opened.delete(this.dataset.k)"><summary><b>${esc(k)}</b><em>${a.length}종 · 재고 ${a.reduce((s,p)=>s+stock(h.id,p.id),0)}</em></summary>${a.map(row).join('')}</details>`}).join('');
     }else if(all){ /* 전체: 한 병원 카드 안에 PFA, 그 아래에 재고 있는 EP 카테터 */
       rows=['bs','jc'].map(c=>{const a=ps.filter(p=>p.cat===c);return a.length?`<div class="sub" style="margin:10px 0 2px;font-weight:700">${c==='bs'?'PFA':'EP 카테터 (재고 있는 것만)'}</div>`+a.map(row).join(''):''}).join('');
