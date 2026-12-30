@@ -231,7 +231,7 @@ const sgn=x=>x.t==='us'?-x.q:x.q;
 const stock=(h,p)=>T.reduce((s,x)=>x.loc===h&&x.p===p?s+sgn(x):s,0);
 const lastDec=(h,p)=>{const x=T.find(x=>x.loc===h&&x.p===p);return x?sgn(x):0}; /* 가장 최근 기록의 증감 (이전 사이트와 같은 기준) */
 const KC={pfa:'bs',ep:'jc',ivl:'iv'},inK=p=>kind==='all'?(p?.cat==='bs'||p?.cat==='jc'):(!kind||p?.cat===KC[kind]);
-const has=(h,p)=>(h.items||[]).includes(p.id)||(h.ep&&p.cat==='jc'&&EPLIST.some(e=>e[1]===p.name))||T.some(x=>x.loc===h.id&&x.p===p.id); /* 취급 목록에 없어도 기록이 있으면 보여줘요 */
+const has=(h,p)=>(h.items||[]).includes(p.id)||(h.ivl&&p.cat==='iv')||(h.ep&&p.cat==='jc'&&EPLIST.some(e=>e[1]===p.name))||T.some(x=>x.loc===h.id&&x.p===p.id); /* 취급 목록에 없어도 기록이 있으면 보여줘요 */
 const monthUse=h=>T.reduce((s,x)=>x.t==='us'&&x.loc===h&&x.at.startsWith(CUR)&&inK(P.find(y=>y.id===x.p))?s+x.q:s,0);
 const dstr=s=>new Date(s).toLocaleDateString('ko-KR');
 const lab=x=>({in:'입고 +',us:'사용 −',adj:'수정 '+(x.q>0?'+':''),fix:'정정 '+(x.q>0?'+':'')}[x.t])+x.q;
@@ -242,6 +242,7 @@ async function loadInv(){
   if(e){$('stocklist').innerHTML='<p style="color:var(--red)">재고를 불러오지 못했어요: '+esc(e.message)+'</p>';return}
   H=r[0].data;P=r[1].data;T=r[2].data;H.forEach(h=>{if(epNo(h)<99)h.ep=1;else if(/삼육|서울성모|명지고양|고양명지/.test(String(h.name).replace(/\s/g,'')))h.ep=0});renderAll();
   await seedEP();
+  await seedIVL();
 }
 /* EP 카테터 품목(10월말 재고수량 엑셀의 품명·규격)을 한 번만 등록하고, EP 병원의 취급 제품에 넣어요. 재고 숫자는 건드리지 않아요. */
 const EPLIST=[['FIX NOGAMI','F13445HV-120R'],['SNAKE','11556BI-100R'],['STEERABLE NOGAMI','13445HV-R'],['EP SNAKE 20극','201106BI'],['EP SNAKE 20극','20226BI'],['EP SNAKE 20극','20286BI-RACS'],['EP LUMEN','F11556CSL-95HT'],['EP BEEAT','S208282B-SAOCM'],['STEERABLE 10극이하','5555HIS-120R'],['STEERABLE 10극이하','5555M-120R'],['FIX 10극이하','F10444HV-120'],['FIX 10극이하','F5555RV-120R'],['FIX 10극이하','F8552'],['EP CABLE','3005-20'],['EP CABLE','3010-20'],['EP CABLE','3014-20'],['EP CABLE','3020-20S']];
@@ -270,29 +271,50 @@ async function seedEP(){
   if(error){alert('EP 품목 등록 실패: '+error.message);return}
   if(changed)await loadInv();
 }
+/* IVL: LiqMagic CI4 7종이 없으면 등록하고, IVL 병원 4곳을 연결해요. 재고 숫자는 건드리지 않아요. */
+const IVLHOS=[['전주병원',/전주/],['대전선',/대전선/],['유성선',/유성선/],['충주건국대',/충주.*(건국|건대)|(건국|건대).*충주/]];
+let ivlSeeding=false;
+async function seedIVL(){
+  if(ivlSeeding)return;
+  ivlSeeding=true;
+  let error=null,changed=false,ids=P.filter(p=>p.cat==='iv').map(p=>p.id);
+  if(!ids.length){
+    const add=['2.50','2.75','3.00','3.25','3.50','3.75','4.00'].map((z,i)=>({id:'iv-ci4-'+(i+1),name:'LiqMagic CI4 '+z+'mm',cat:'iv',grp:'',sort:P.length+i}));
+    ({error}=await sb.from('products').upsert(add));ids=add.map(p=>p.id);changed=true;
+  }
+  for(const [i,[name,re]] of IVLHOS.entries()){
+    if(error)break;
+    const h=H.find(x=>re.test(String(x.name).replace(/\s/g,'')));
+    if(!h){changed=true;({error}=await sb.from('hospitals').insert({id:'ivl-'+(i+1),name,pfa:0,ep:0,ivl:1,items:ids,sort:H.length+i}))}
+    else if(!ids.some(id=>(h.items||[]).includes(id))){changed=true;({error}=await sb.from('hospitals').update({ivl:1,items:[...(h.items||[]),...ids]}).eq('id',h.id))}
+  }
+  if(error){alert('IVL 등록 실패: '+error.message);return}
+  if(changed)await loadInv();
+}
 function renderAll(){renderStock();fillSel();renderUse();renderHis();renderSet()}
 const opened=new Set();
 function renderStock(){
   const q=$('q').value.trim().toLowerCase(),hs=H.filter(h=>kind==='all'?(h.pfa||h.ep):(!kind||h[kind]));
   const v=hosp&&hs.some(h=>h.id===hosp)?hosp:'';hosp=v;
   $('hsel').innerHTML='<option value="">병원 전체 ('+hs.length+'곳)</option>'+hs.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');$('hsel').value=v;
-  const sect=()=>hs.filter(h=>(!v||h.id===v)&&(!kind||h[kind])).sort((a,b)=>kind==='ep'?epNo(a)-epNo(b):0).map(h=>{
-    const ps=P.filter(p=>inK(p)&&has(h,p)&&(!q||pl(p.id).toLowerCase().includes(q)));
-    if(kind==='ep'){const o=p=>{const i=EPLIST.findIndex(e=>e[1]===p.name);return i<0?99:i};ps.sort((a,b)=>o(a)-o(b))}
-    if(q&&!ps.length)return '';
+  const sect=()=>hs.filter(h=>(!v||h.id===v)&&(!kind||kind==='all'||h[kind])).sort((a,b)=>kind==='ep'?epNo(a)-epNo(b):0).map(h=>{
+    const all=kind==='all';
+    const ps=P.filter(p=>inK(p)&&has(h,p)&&(!q||pl(p.id).toLowerCase().includes(q))&&(!all||(p.cat==='bs'?h.pfa:h.ep&&stock(h.id,p.id)>0)));
+    if(kind==='ep'||all){const o=p=>{const i=EPLIST.findIndex(e=>e[1]===p.name);return i<0?99:i};ps.sort((a,b)=>o(a)-o(b))}
+    if((q||(all&&!h.pfa))&&!ps.length)return '';
     const tot=P.filter(p=>inK(p)&&has(h,p)).reduce((s,p)=>s+stock(h.id,p.id),0);
     const row=p=>{const n=stock(h.id,p.id),d=lastDec(h.id,p.id);
-      return `<div class="trow"><span>${esc(p.cat==='jc'?p.name:pl(p.id))}</span>${p.cat==='jc'?`<input class="qin ${n<0?'neg':''}" type="number" inputmode="numeric" min="0" value="${n}" aria-label="${esc(h.name+' '+pl(p.id))} 재고" onfocus="this.select()" onchange="quickQty('${h.id}','${p.id}',this.value)">`:`<button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button>`}<span class="us ${d>0?'up':''}">${d?(d>0?'+'+d:'−'+(-d)):''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`};
+      return `<div class="trow"><span>${esc(p.cat==='jc'&&!all?p.name:pl(p.id))}</span>${p.cat==='jc'?`<input class="qin ${n<0?'neg':''}" type="number" inputmode="numeric" min="0" value="${n}" aria-label="${esc(h.name+' '+pl(p.id))} 재고" onfocus="this.select()" onchange="quickQty('${h.id}','${p.id}',this.value)">`:`<button class="cur ${n<0?'neg':n===0?'z':''}" onclick="editQty('${h.id}','${p.id}')">${n}</button>`}<span class="us ${d>0?'up':''}">${d?(d>0?'+'+d:'−'+(-d)):''}</span><button class="pen" aria-label="수정" onclick="editQty('${h.id}','${p.id}')">${PEN}</button></div>`};
     let rows;
     if(kind==='ep'){ /* EP는 품명별로 접어서 보여줘요 */
       const g=new Map();ps.forEach(p=>{const k=(EPLIST.find(e=>e[1]===p.name)||[])[0]||p.grp||'기타';g.has(k)||g.set(k,[]);g.get(k).push(p)});
       rows=[...g].map(([k,a])=>{const key=h.id+'|'+k;return `<details class="grp" data-k="${esc(key)}" ${q||opened.has(key)?'open':''} ontoggle="this.open?opened.add(this.dataset.k):opened.delete(this.dataset.k)"><summary><b>${esc(k)}</b><em>${a.length}종 · 재고 ${a.reduce((s,p)=>s+stock(h.id,p.id),0)}</em></summary>${a.map(row).join('')}</details>`}).join('');
+    }else if(all){ /* 전체: 한 병원 카드 안에 PFA, 그 아래에 재고 있는 EP 카테터 */
+      rows=['bs','jc'].map(c=>{const a=ps.filter(p=>p.cat===c);return a.length?`<div class="sub" style="margin:10px 0 2px;font-weight:700">${c==='bs'?'PFA':'EP 카테터 (재고 있는 것만)'}</div>`+a.map(row).join(''):''}).join('');
     }else rows=ps.map(row).join('');
-    return `<div class="card"><div class="hh"><h2>${esc(h.name)} <span class="bd ${kind}">${String(kind).toUpperCase()}</span></h2><span class="pill">재고 ${tot} · 이번 달 사용 ${monthUse(h.id)}</span></div>
+    return `<div class="card"><div class="hh"><h2>${esc(h.name)} ${(all?['pfa','ep'].filter(k=>k==='pfa'?h.pfa:ps.some(p=>p.cat==='jc')):[kind]).map(k=>`<span class="bd ${k}">${String(k).toUpperCase()}</span>`).join(' ')}</h2><span class="pill">재고 ${tot} · 이번 달 사용 ${monthUse(h.id)}</span></div>
       <div class="trow h"><span>제품</span><span class="r">현재고</span><span class="r">최근 변동</span><span></span></div>${rows||'<div class="sub">취급 제품이 없어요. 설정에서 추가하세요.</div>'}</div>`}).join('');
-  /* 전체를 골라도 PFA와 EP는 섞지 않고 구역을 나눠요 */
-  let html='';
-  if(kind==='all'){for(const k of ['pfa','ep']){kind=k;const x=sect();if(x)html+=`<h2 style="margin:22px 4px 10px">${k.toUpperCase()} 재고</h2>`+x}kind='all'}else html=sect();
+  const html=sect();
   $('stocklist').innerHTML=html||'<p class="sub">표시할 병원이 없어요. 설정에서 백업을 가져오거나 병원을 추가하세요.</p>';
   $('ivlbox').classList.toggle('hide',kind!=='ivl');
   renderSched();
