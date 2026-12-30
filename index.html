@@ -524,15 +524,43 @@ function renderPend(){
   $('e-fl').innerHTML=pend.map((x,i)=>{
     const head=`<div class="row" style="margin-bottom:8px"><a class="fit" href="${x.url}" target="_blank"><img src="${x.url}" alt="영수증 ${i+1}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;display:block"></a><div style="min-width:0"><b>영수증 ${i+1}</b><div class="sub">${esc(x.f.name)}</div></div><button class="ghost sm fit" onclick="dropPend(${i})">빼기</button></div>`;
     if(!cards)return `<div style="border-top:1px solid var(--line);padding-top:10px">${head}</div>`;
-    return `<div style="border-top:1px solid var(--line);padding-top:10px">${head}
-      <div class="row"><input type="date" value="${esc(x.d)}" oninput="pend[${i}].d=this.value"><select onchange="pend[${i}].s=this.value">${Object.keys(SUBS).map(k=>`<option value="${k}"${k===x.s?' selected':''}>${k} (${SUBS[k]})</option>`).join('')}</select></div>
-      <input type="number" inputmode="numeric" placeholder="금액(원)" value="${esc(x.a)}" oninput="pend[${i}].a=this.value;saveLabel()"><input placeholder="내역 (예: 출장 점심 (진솔님 포함))" value="${esc(x.m)}" oninput="pend[${i}].m=this.value"></div>`;
+    return `<div style="border-top:1px solid var(--line);padding-top:10px">${head}${[x,...(x.rows||[])].map((v,j)=>rowHtml(i,j,v,x.rows?.length)).join('')}
+      <div class="row" style="margin-bottom:8px"><button class="ghost sm" onclick="addSub(${i})">+ 이 사진에서 한 건 더</button><button class="ghost sm" onclick="this.parentNode.nextElementSibling.classList.toggle('hide')">여러 줄 붙여넣기</button></div>
+      <div class="hide"><textarea rows="6" style="width:100%;box-sizing:border-box" placeholder="한 줄에 한 건: 날짜, 금액, 내역&#10;12/1, 45500, KTX 전주-용산"></textarea><button class="ghost sm" style="margin-bottom:8px" onclick="pasteRows(${i},this.previousElementSibling.value)">이 줄들로 채우기</button></div></div>`;
   }).join('');
   saveLabel();
 }
+const rowsOf=x=>[x,...(x.rows||[])];
+const subRow=(i,j)=>j?pend[i].rows[j-1]:pend[i];
+function rowHtml(i,j,v,many){
+  const set=k=>`subRow(${i},${j}).${k}=this.value`;
+  return `${many?`<div class="row" style="margin-bottom:4px"><b>${j+1}번째 건</b>${j?`<button class="ghost sm fit" onclick="dropSub(${i},${j})">이 건 빼기</button>`:''}</div>`:''}
+    <div class="row"><input type="date" value="${esc(v.d)}" oninput="${set('d')}"><select onchange="${set('s')}">${Object.keys(SUBS).map(k=>`<option value="${k}"${k===v.s?' selected':''}>${k} (${SUBS[k]})</option>`).join('')}</select></div>
+    <input type="number" inputmode="numeric" placeholder="금액(원)" value="${esc(v.a)}" oninput="${set('a')};saveLabel()"><input placeholder="내역 (예: 출장 점심 (진솔님 포함))" value="${esc(v.m)}" oninput="${set('m')}">`;
+}
+function addSub(i){const x=pend[i];(x.rows=x.rows||[]).push({d:x.d,s:x.s,a:'',m:''});renderPend()}
+function dropSub(i,j){pend[i].rows.splice(j-1,1);renderPend()}
+/* '날짜, 금액, 내역' 줄들 → 건별 입력칸. 한 줄이라도 못 읽으면 아무것도 바꾸지 않음 */
+function parseLines(text,year){
+  const out=[],bad=[];
+  text.split('\n').map(t=>t.trim()).filter(Boolean).forEach(t=>{
+    const g=t.match(/^(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2})\s*[,\t]\s*(\d{1,3}(?:,\d{3})+|\d+)\s*원?\s*(?:[,\t]\s*(.*))?$/);
+    const d=g&&`${g[1]||year}-${g[2].padStart(2,'0')}-${g[3].padStart(2,'0')}`;
+    if(!g||isNaN(Date.parse(d)))bad.push(t);else out.push({d,a:g[4].replace(/,/g,''),m:g[5]||''});
+  });
+  return {out,bad};
+}
+function pasteRows(i,text){
+  const x=pend[i],{out,bad}=parseLines(text,(x.d||today()).slice(0,4));
+  if(bad.length)return alert('읽지 못한 줄이 있어요:\n'+bad.join('\n'));
+  if(!out.length)return;
+  const s=x.s,[first,...rest]=out.map(v=>({...v,s}));
+  Object.assign(x,first);x.rows=rest;renderPend();
+}
 function saveLabel(){
-  const n=perCard()?pend.length:0;
-  const sum=pend.reduce((t,x)=>t+(+x.a||0),0);
+  const all=perCard()?pend.flatMap(rowsOf):[];
+  const n=all.length;
+  const sum=all.reduce((t,x)=>t+(+x.a||0),0);
   $('e-add').textContent=n>1?n+'건 전체 저장'+(sum?' ('+won(sum)+')':''):'저장';
 }
 /* 입력칸 하나 ↔ 카드 전환 때 적어둔 내용을 옮김 */
@@ -552,7 +580,7 @@ $('e-f').onchange=e=>{
   e.target.value='';renderPend();
 };
 /* 한 건 저장: 사진 업로드 후 내역 등록, 실패하면 올린 사진은 지움 */
-async function saveOne(uid,files,v){
+async function saveOne(uid,files,vs){
   const up=[],base=Date.now();
   try{
     for(let i=0;i<files.length;i++){
@@ -562,7 +590,7 @@ async function saveOne(uid,files,v){
       if(error)throw new Error('사진 업로드 실패: '+error.message);
       up.push(path);
     }
-    const {error}=await sb.from('expenses').insert({user_name:me.name,spent_on:v.d,category:SUBS[v.s],subcategory:v.s,amount:+v.a,memo:v.m.trim()||null,receipt_path:up.length?up.join('|'):null});
+    const {error}=await sb.from('expenses').insert(vs.map(v=>({user_name:me.name,spent_on:v.d,category:SUBS[v.s],subcategory:v.s,amount:+v.a,memo:v.m.trim()||null,receipt_path:up.length?up.join('|'):null})));
     if(error)throw error;
   }catch(err){
     if(up.length)await sb.storage.from('receipts').remove(up);
@@ -573,7 +601,7 @@ $('e-add').onclick=async()=>{
   const btn=$('e-add'),cards=perCard();
   const single={d:$('e-d').value,s:$('e-s').value,a:$('e-a').value,m:$('e-m').value};
   if(cards){
-    const bad=pend.findIndex(x=>!x.d||!+x.a);
+    const bad=pend.findIndex(x=>rowsOf(x).some(v=>!v.d||!+v.a));
     if(bad>=0)return alert('영수증 '+(bad+1)+'의 날짜와 금액을 입력하세요.');
   }else if(!+single.a||!single.d)return alert('날짜와 금액을 입력하세요.');
   const lock=on=>{btn.disabled=on;$('e-f').disabled=on;['e-single','e-fl','e-onew'].forEach(k=>{$(k).style.pointerEvents=on?'none':'';$(k).style.opacity=on?.6:''})};
@@ -584,12 +612,12 @@ $('e-add').onclick=async()=>{
     if(cards){
       while(pend.length){
         btn.textContent='저장 중... '+(done+1)+'/'+total;
-        await saveOne(user.id,[pend[0].f],pend[0]);
+        await saveOne(user.id,[pend[0].f],rowsOf(pend[0]));
         URL.revokeObjectURL(pend.shift().url);done++;renderPend();
       }
     }else{
       btn.textContent='저장 중...';
-      await saveOne(user.id,pend.map(x=>x.f),single);
+      await saveOne(user.id,pend.map(x=>x.f),[single]);
       pend.forEach(x=>URL.revokeObjectURL(x.url));pend=[];$('e-one').checked=false;
     }
     $('e-a').value='';$('e-m').value='';
@@ -601,8 +629,11 @@ async function showRc(p){const {data}=await sb.storage.from('receipts').createSi
 async function delExp(id){
   if(!confirm('이 지출을 삭제할까요?'))return;
   const e=exps.find(x=>x.id===id);
-  if(rcList(e).length)await sb.storage.from('receipts').remove(rcList(e));
-  await sb.from('expenses').delete().eq('id',id);loadExp();
+  const {error}=await sb.from('expenses').delete().eq('id',id);
+  if(error)return alert('삭제하지 못했어요: '+error.message);
+  const used=new Set(exps.filter(x=>x.id!==e.id).flatMap(rcList)),gone=rcList(e).filter(p=>!used.has(p));
+  if(gone.length)await sb.storage.from('receipts').remove(gone);
+  loadExp();
 }
 /* 세무사 제출용: 엑셀(.xlsx) + 영수증 원본 ZIP */
 const LIBS={ExcelJS:'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',JSZip:'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'};
@@ -665,17 +696,18 @@ async function exportExp(withPhotos){
   try{
     st.textContent='엑셀 도구 준비 중...';
     await need('ExcelJS');if(withPhotos)await need('JSZip');
-    const files=[],zip=withPhotos?new JSZip():null;
+    const files=[],zip=withPhotos?new JSZip():null,saved={};
     if(withPhotos){
-      const all=list.reduce((t,e)=>t+rcList(e).length,0);let k=0;
+      const all=new Set(list.flatMap(rcList)).size;let k=0;
       for(let i=0;i<list.length;i++){const e=list[i];files[i]=[];
         const ps=rcList(e);
         for(let j=0;j<ps.length;j++){
+          if(saved[ps[j]]){files[i].push(saved[ps[j]]);continue}
           st.textContent='영수증 원본 내려받는 중... '+(++k)+'/'+all;
           const {data,error}=await sb.storage.from('receipts').download(ps[j]);
           if(error)throw new Error('영수증을 내려받지 못했어요: '+error.message);
           const nm=String(i+1).padStart(3,'0')+'_'+e.spent_on+'_'+e.user_name+'_'+e.subcategory+'_'+e.amount+'원'+(ps.length>1?'_'+(j+1):'')+'.'+ps[j].split('.').pop();
-          zip.file('영수증/'+nm,data);files[i].push(nm);
+          zip.file('영수증/'+nm,data);files[i].push(nm);saved[ps[j]]=nm;
         }}
     }
     st.textContent='엑셀 만드는 중...';
