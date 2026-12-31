@@ -417,6 +417,7 @@ $('r-h').onchange=resetRows;$('r-more').onclick=addRow;
 $('r-save').onclick=async()=>{
   const h=$('r-h').value,date=$('r-d').value,memo=$('r-m').value.trim();
   const out=[];
+  const rows=[...document.querySelectorAll('#rows .rr')].map(r=>({p:r.querySelector('.rp').value,q:r.querySelector('.rq').value})).filter(r=>r.p&&r.q.trim()!=='');
   rows.forEach((r,i)=>{
     const q=Math.round(+r.q);if(isNaN(q)||q<0)return;
     if(rk==='chk'){const cur=stock(h,r.p),d=q-cur;if(!d)return;out.push(mk(i,{t:'fix',p:r.p,loc:h,q:d,m:'재고 확인 '+cur+'→'+q+(memo?' · '+memo:''),auto:1,date}))}
