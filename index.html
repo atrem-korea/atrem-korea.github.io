@@ -60,6 +60,9 @@ button.sm{padding:5px 10px}
 #md-o button{display:block;width:100%;margin-bottom:8px;text-align:left}
 #md-o small{display:block;font-size:12px;font-weight:400;opacity:.85;margin-top:2px}
 .hide{display:none!important}
+.cl-b p{margin:5px 0;line-height:1.55}.cl-b h3{margin:14px 0 4px;font-size:14px;color:var(--pri)}
+.cl-b p.w{color:var(--red);font-weight:700}
+#cl-body{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;margin-bottom:8px}
 .bd.ivl{background:#e3f6ee;color:#12805a}
 .sx{overflow-x:auto;margin:0 -4px}
 table.sch{border-collapse:collapse;width:100%;min-width:560px;font-size:13px}
@@ -92,8 +95,8 @@ a{color:var(--pri)}
 <div id="app" class="hide">
  <div style="text-align:center;padding:10px 12px 0"><img class="logo" src="logo.png?v=1" alt="ATREM Cardio &amp; Sleep Therapeutics"></div>
  <div class="top"><b id="hello"></b><button class="ghost sm" id="out">로그아웃</button></div>
- <div class="sub" style="text-align:right;padding:2px 12px">버전 1228-A (영수증별 지출 입력)</div>
- <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button></div>
+ <div class="sub" style="text-align:right;padding:2px 12px">버전 1231-A (병원 마감 탭 추가)</div>
+ <div class="tabs" id="tabs"><button data-t="stock" class="on">재고</button><button data-t="rec">입력</button><button data-t="use">사용량</button><button data-t="his">기록</button><button data-t="set">설정</button><button data-t="exp">지출내역서</button><button data-t="cls">병원 마감</button></div>
  <div class="wrap">
 
   <section id="t-stock">
@@ -162,6 +165,18 @@ a{color:var(--pri)}
     <div class="card"><div class="row"><input id="e-mon" type="month" style="margin:0"></div><div class="row" style="margin-top:8px"><button class="ghost" id="e-xl">엑셀만</button><button id="e-zip">엑셀 + 영수증 원본 ZIP</button></div><div id="e-st" class="sub" style="margin-top:6px"></div><div id="sumcat" class="sub" style="margin-top:8px"></div></div>
     <div id="explist"></div>
   </section>
+
+  <section id="t-cls" class="hide">
+    <div class="chips" id="cl-chips"></div>
+    <p id="cl-err" class="sub" style="color:var(--red)"></p>
+    <div id="cl-view"></div>
+    <button class="ghost" id="cl-new" style="width:100%;margin-bottom:8px">+ 병원 추가</button>
+    <div class="card hide" id="cl-form"><h2 id="cl-title"></h2>
+      <input id="cl-name" placeholder="병원명">
+      <div class="sub" style="margin-bottom:6px">한 줄에 한 단계씩 적어요 · 줄 앞에 #을 붙이면 소제목, !를 붙이면 빨간 강조</div>
+      <textarea id="cl-body" rows="12"></textarea>
+      <div class="row"><button id="cl-save">저장</button><button class="ghost" id="cl-cancel">취소</button></div></div>
+  </section>
  </div>
 </div>
 
@@ -205,7 +220,7 @@ async function start(i){
   me={i,name:USERS[i]};
   $('login').classList.add('hide');$('app').classList.remove('hide');
   $('hello').textContent=me.name+'님';
-  await Promise.all([loadInv(),loadExp(),loadSched()]);
+  await Promise.all([loadInv(),loadExp(),loadSched(),loadCls()]);
 }
 $('go').onclick=login;$('pw').onkeydown=e=>{if(e.key==='Enter')login()};
 $('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
@@ -219,7 +234,7 @@ if(sb){
 
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  ['stock','rec','use','his','set','exp'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+  ['stock','rec','use','his','set','exp','cls'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
   scrollTo(0,0);
 });
 function seg(id,fn){document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));fn(b)})}
@@ -319,6 +334,36 @@ function renderStock(){
   $('ivlbox').classList.toggle('hide',kind!=='ivl');
   renderSched();
 }
+
+/* 병원 마감 (내용은 Supabase에만 저장, 로그인한 직원만 볼 수 있어요) */
+let CL=[],clSel=null,clEdit=null;
+async function loadCls(){
+  const {data,error}=await sb.from('closing').select('*').order('sort').order('id');
+  if(error){$('cl-err').textContent='마감 방법을 불러오지 못했어요. closing.sql을 실행했는지 확인하세요. ('+error.message+')';return}
+  CL=data;$('cl-err').textContent='';renderCls();
+}
+function renderCls(){
+  const cur=CL.find(x=>x.id===clSel)||CL[0];clSel=cur?cur.id:null;
+  $('cl-chips').innerHTML=CL.map(x=>`<button data-id="${x.id}" class="${x.id===clSel?'on':''}">${esc(x.hospital)}</button>`).join('');
+  document.querySelectorAll('#cl-chips button').forEach(b=>b.onclick=()=>{clSel=+b.dataset.id;clForm(false);renderCls()});
+  if(!cur){$('cl-view').innerHTML='<p class="sub">등록된 병원이 없어요.</p>';return}
+  const lines=(cur.body||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l[0]==='#'?`<h3>${esc(l.slice(1).trim())}</h3>`:l[0]==='!'?`<p class="w">⚠️ ${esc(l.slice(1).trim())}</p>`:`<p>${esc(l)}</p>`).join('');
+  $('cl-view').innerHTML=`<div class="card cl-b"><div class="hh"><h2>${esc(cur.hospital)}</h2><button class="ghost sm" id="cl-ed">수정</button></div>${lines}</div>`;
+  $('cl-ed').onclick=()=>clForm(true,cur);
+}
+function clForm(open,x){
+  clEdit=x?x.id:null;$('cl-form').classList.toggle('hide',!open);if(!open)return;
+  $('cl-title').textContent=x?'마감 방법 수정':'병원 추가';$('cl-name').value=x?x.hospital:'';$('cl-body').value=x?x.body:'';
+  $('cl-form').scrollIntoView({behavior:'smooth'});
+}
+$('cl-new').onclick=()=>clForm(true);$('cl-cancel').onclick=()=>clForm(false);
+$('cl-save').onclick=async()=>{
+  const hospital=$('cl-name').value.trim(),body=$('cl-body').value.trim();
+  if(!hospital||!body)return alert('병원명과 내용을 입력하세요.');
+  const {data,error}=clEdit?await sb.from('closing').update({hospital,body}).eq('id',clEdit).select():await sb.from('closing').insert({hospital,body,sort:CL.length+1}).select();
+  if(error)return alert(error.message);
+  if(data?.[0])clSel=data[0].id;clForm(false);loadCls();
+};
 
 /* IVL 외래 스케줄 */
 async function loadSched(){
